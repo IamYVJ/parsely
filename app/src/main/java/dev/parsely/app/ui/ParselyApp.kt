@@ -1,0 +1,142 @@
+package dev.parsely.app.ui
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Sms
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+
+sealed interface Screen {
+    data object Home : Screen
+    data object Senders : Screen
+    data class CategoryDetail(val id: String) : Screen
+}
+
+@Composable
+fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) {
+    var granted by remember { mutableStateOf(hasSmsPermission()) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        granted = it
+        asked = true
+        if (it) vm.load()
+    }
+
+    // Re-check on every return to the app: new SMS may have arrived, or the
+    // permission may have been granted from system settings.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        granted = hasSmsPermission()
+        if (granted) vm.load()
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        if (!granted) {
+            PermissionScreen(
+                askedBefore = asked,
+                onRequest = { launcher.launch(Manifest.permission.READ_SMS) },
+            )
+            return@Surface
+        }
+
+        val state by vm.state.collectAsStateWithLifecycle()
+        val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
+        fun push(s: Screen) = stack.add(s)
+        fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+        BackHandler(enabled = stack.size > 1) { pop() }
+
+        when (val screen = stack.last()) {
+            Screen.Home -> HomeScreen(
+                state = state,
+                onOpenCategory = { push(Screen.CategoryDetail(it)) },
+                onTagSenders = { push(Screen.Senders) },
+                onRefresh = vm::load,
+            )
+            Screen.Senders -> SendersScreen(
+                state = state,
+                onBack = ::pop,
+                onSetTag = vm::setTag,
+                onAddCategory = vm::addCategory,
+            )
+            is Screen.CategoryDetail -> {
+                val category = state.categories.firstOrNull { it.id == screen.id }
+                if (category == null) {
+                    // Deleted: go back.
+                    LaunchedEffect(screen) { pop() }
+                } else {
+                    CategoryScreen(
+                        state = state,
+                        category = category,
+                        onBack = ::pop,
+                        onManageSenders = { push(Screen.Senders) },
+                        onRename = { vm.renameCategory(category.id, it) },
+                        onDelete = { vm.deleteCategory(category.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionScreen(askedBefore: Boolean, onRequest: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(Icons.Default.Sms, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.height(16.dp))
+        Text("Parsely needs to read your SMS", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "It reads bank and card messages to show your credits and debits by category. " +
+                "Messages never leave your phone: the app has no internet access.",
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(24.dp))
+        Button(onClick = onRequest) { Text("Allow SMS access") }
+        if (askedBefore) {
+            TextButton(onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
+                )
+            }) { Text("Open app settings") }
+        }
+    }
+}
