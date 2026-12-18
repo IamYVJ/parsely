@@ -1,0 +1,164 @@
+package dev.parsely.app.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import dev.parsely.app.data.Category
+import dev.parsely.app.parse.TxnType
+import java.time.YearMonth
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    state: UiState,
+    onOpenCategory: (String) -> Unit,
+    onTagSenders: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Parsely") },
+                actions = {
+                    IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
+                },
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = onTagSenders,
+                icon = { Icon(Icons.Default.Sell, contentDescription = null) },
+                text = { Text("Tag senders") },
+            )
+        },
+    ) { padding ->
+        when {
+            state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            state.categories.isEmpty() -> EmptyHome(Modifier.padding(padding))
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = padding.calculateTopPadding() + 8.dp,
+                    bottom = padding.calculateBottomPadding() + 96.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    Text(
+                        "This month · ${monthLabel(YearMonth.now())}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                items(state.categories, key = { it.id }) { c ->
+                    CategoryCard(state, c, onClick = { onOpenCategory(c.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyHome(modifier: Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("No categories yet", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Tap Tag senders, pick a sender such as your bank, and put it in a category like " +
+                "\"HSBC Credit Card\". Its credits and debits will show up here.",
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit) {
+    val entries = remember(state.entries, state.tags, category.id) { state.entriesFor(category.id) }
+    val month = YearMonth.now()
+    val totals = remember(entries) { entries.filter { yearMonth(it.sms.date) == month }.totals() }
+    val senders = state.tags.count { it.value == category.id }
+    val last = entries.firstOrNull { it.txn != null }
+
+    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(category.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "$senders sender${if (senders == 1) "" else "s"} · ${totals.count} transaction${if (totals.count == 1) "" else "s"} this month",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("Spent", style = MaterialTheme.typography.labelMedium)
+                    Text(moneyMap(totals.spent), style = MaterialTheme.typography.titleMedium, color = debitColor())
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Received", style = MaterialTheme.typography.labelMedium)
+                    Text(moneyMap(totals.received), style = MaterialTheme.typography.titleMedium, color = creditColor())
+                }
+            }
+            if (last?.txn != null) {
+                Spacer(Modifier.height(12.dp))
+                val t = last.txn
+                val sign = if (t.type == TxnType.DEBIT) "−" else "+"
+                Text(
+                    "Last: $sign${money(t.amount, t.currency)}" +
+                        (t.counterparty?.let { " · $it" } ?: "") +
+                        " · ${shortDateTime(last.sms.date)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else if (senders == 0) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "No senders tagged yet",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
