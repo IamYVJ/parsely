@@ -65,6 +65,8 @@ data class UiState(
     val aliases: Map<String, String> = emptyMap(),
     /** Card keys the user has already seen in the tag dialog. */
     val knownCards: Set<String> = emptySet(),
+    /** Categories picked for the combined view on Home. */
+    val combined: Set<String> = emptySet(),
 ) {
     fun cardName(senderKey: String, account: String): String = Cards.nameOf(cardNames, senderKey, account)
 
@@ -83,16 +85,21 @@ data class UiState(
 
     fun categoryOf(e: Entry): String? = Tags.categoryOf(tags, e.senderKey, e.account)
 
-    fun entriesFor(categoryId: String): List<Entry> =
-        entries.filter { categoryOf(it) == categoryId }
+    fun entriesFor(categoryId: String): List<Entry> = entriesFor(setOf(categoryId))
 
-    fun sendersFor(categoryId: String): List<SenderInfo> =
-        senders.filter { Tags.senderIn(tags, it.key, categoryId) }
+    /** Entries in any of [categoryIds]. Each entry is in one category, so none is counted twice. */
+    fun entriesFor(categoryIds: Set<String>): List<Entry> =
+        entries.filter { categoryOf(it) in categoryIds }
 
-    /** What feeds a category, e.g. "HSBCIN", "HDFCBK Regalia". */
-    fun sourcesFor(categoryId: String): List<String> = sendersFor(categoryId).flatMap { s ->
-        val whole = if (tags[s.key] == categoryId) listOf(s.key) else emptyList()
-        whole + Tags.accountTags(tags, s.key).filterValues { it == categoryId }.keys.sorted()
+    fun sendersFor(categoryId: String): List<SenderInfo> = sendersFor(setOf(categoryId))
+
+    fun sendersFor(categoryIds: Set<String>): List<SenderInfo> =
+        senders.filter { s -> categoryIds.any { Tags.senderIn(tags, s.key, it) } }
+
+    /** What feeds these categories, e.g. "HSBCIN", "HDFCBK Regalia". */
+    fun sourcesFor(categoryIds: Set<String>): List<String> = sendersFor(categoryIds).flatMap { s ->
+        val whole = if (tags[s.key] in categoryIds) listOf(s.key) else emptyList()
+        whole + Tags.accountTags(tags, s.key).filterValues { it in categoryIds }.keys.sorted()
             .map { "${s.key} ${cardName(s.key, it)}" }
     }
 }
@@ -108,6 +115,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             cardNames = store.cardNames(),
             aliases = store.aliases(),
             knownCards = store.knownCards(),
+            combined = store.combined(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -205,8 +213,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 cardNames = store.cardNames(),
                 aliases = store.aliases(),
                 knownCards = store.knownCards(),
+                combined = store.combined(),
             )
         }
+    }
+
+    /** Adds [categoryId] to, or takes it out of, the combined view on Home. */
+    fun toggleCombined(categoryId: String) {
+        val now = store.combined()
+        store.setCombined(if (categoryId in now) now - categoryId else now + categoryId)
+        refreshTags()
     }
 }
 

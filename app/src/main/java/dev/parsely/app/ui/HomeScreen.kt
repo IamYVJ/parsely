@@ -1,6 +1,7 @@
 package dev.parsely.app.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sell
@@ -21,6 +23,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +49,8 @@ fun HomeScreen(
     onOpenCategory: (String) -> Unit,
     onTagSenders: () -> Unit,
     onRefresh: () -> Unit,
+    onToggleCombined: (categoryId: String) -> Unit,
+    onOpenCombined: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -90,8 +95,61 @@ fun HomeScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (state.categories.size > 1) {
+                    item(key = "combined") { CombinedCard(state, onToggleCombined, onOpenCombined) }
+                }
                 items(state.categories, key = { it.id }) { c ->
                     CategoryCard(state, c, onClick = { onOpenCategory(c.id) })
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Totals for several categories added together, e.g. every credit card. Money moved between
+ * them, such as a card bill paid from savings, is left out.
+ */
+@Composable
+private fun CombinedCard(state: UiState, onToggle: (String) -> Unit, onOpen: () -> Unit) {
+    val ids = state.combined.intersect(state.categories.map { it.id }.toSet())
+    val month = YearMonth.now()
+    val totals = remember(state.entries, state.tags, ids) {
+        state.entriesFor(ids).filter { yearMonth(it.sms.date) == month }.totals()
+    }
+    Card(modifier = Modifier.fillMaxWidth().clickable(enabled = ids.isNotEmpty(), onClick = onOpen)) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Combined", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                if (ids.isEmpty()) "Pick categories to see them added together."
+                else "${ids.size} categories · ${totals.count} transaction${if (totals.count == 1) "" else "s"} this month",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.categories.forEach { c ->
+                    FilterChip(selected = c.id in ids, onClick = { onToggle(c.id) }, label = { Text(c.name) })
+                }
+            }
+            if (ids.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Spent", style = MaterialTheme.typography.labelMedium)
+                        Text(moneyMap(totals.spent), style = MaterialTheme.typography.titleMedium, color = debitColor())
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("Received", style = MaterialTheme.typography.labelMedium)
+                        Text(moneyMap(totals.received), style = MaterialTheme.typography.titleMedium, color = creditColor())
+                    }
+                }
+                if (totals.moved.isNotEmpty()) {
+                    Text(
+                        "Leaves out ${moneyMap(totals.moved)} moved between them",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

@@ -42,6 +42,17 @@ class TagStore(context: Context) {
     fun deleteCategory(id: String) {
         saveCategories(categories().filterNot { it.id == id })
         saveTags(tags().filterValues { it != id })
+        setCombined(combined() - id)
+    }
+
+    /** Categories picked for the combined view on Home. */
+    fun combined(): Set<String> {
+        val arr = JSONArray(prefs.getString(KEY_COMBINED, "[]"))
+        return (0 until arr.length()).map { arr.getString(it) }.toSet()
+    }
+
+    fun setCombined(ids: Set<String>) {
+        prefs.edit().putString(KEY_COMBINED, JSONArray(ids.sorted()).toString()).apply()
     }
 
     /** Card key ("HDFCBK|XX1234") to the name the user gave it. */
@@ -90,5 +101,6 @@ class TagStore(context: Context) {
         const val KEY_NAMES = "card_names"
         const val KEY_ALIASES = "card_aliases"
         const val KEY_KNOWN = "known_cards"
+        const val KEY_COMBINED = "combined"
     }
 }

@@ -64,7 +64,9 @@ import java.time.YearMonth
 @Composable
 fun CategoryScreen(
     state: UiState,
-    category: Category,
+    /** The category shown, or null for the combined view of [categoryIds]. */
+    category: Category?,
+    categoryIds: Set<String>,
     onBack: () -> Unit,
     onManageSenders: () -> Unit,
     onRename: (String) -> Unit,
@@ -85,7 +87,7 @@ fun CategoryScreen(
     // The card whose tag dialog is open from a transaction: sender key and account.
     var cardDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
 
-    val all = remember(state.entries, state.tags, category.id) { state.entriesFor(category.id) }
+    val all = remember(state.entries, state.tags, categoryIds) { state.entriesFor(categoryIds) }
     // With more than one sender, a card is labelled with its sender too.
     val multiSender = remember(all) { all.filter { it.txn != null }.map { it.senderKey }.distinct().size > 1 }
     fun cardLabel(key: String): String = cardLabelOf(key, multiSender, state::cardName)
@@ -100,28 +102,48 @@ fun CategoryScreen(
         if (card == null) inMonthAllCards else inMonthAllCards.filter { it.cardKey() == card }
     }
     val totals = remember(inMonth) { inMonth.totals() }
-    val byCard = remember(inMonthAllCards, cards, card) {
+    val byCard = remember(inMonthAllCards, all, cards, card) {
         if (cards.size < 2 || card != null) emptyList()
-        else cards.map { k -> k to inMonthAllCards.filter { it.cardKey() == k }.totals() }.filter { it.second.count > 0 }
+        else cards.mapNotNull { k ->
+            val t = inMonthAllCards.filter { it.cardKey() == k }.totals()
+            if (t.count == 0) return@mapNotNull null
+            // Entries are newest first, so the first balance is the latest.
+            val latest = all.firstOrNull { it.cardKey() == k && it.txn?.balance != null }?.txn
+            CardSummary(k, t, latest?.let { money(it.balance!!, it.currency) })
+        }
+    }
+    // With one card in view, its latest available amount goes in the summary instead.
+    val available = remember(all, cards, card) {
+        val key = card ?: cards.singleOrNull()
+        if (key == null) null
+        else all.firstOrNull { it.cardKey() == key && it.txn?.balance != null }?.txn?.let { money(it.balance!!, it.currency) }
+    }
+    // Spending trend: the six months up to the one shown, for the card picked.
+    val trendEnd = month ?: YearMonth.now()
+    val trend = remember(all, card, trendEnd) {
+        monthlySpent(if (card == null) all else all.filter { it.cardKey() == card }, trendEnd, 6)
     }
     val shown = remember(inMonth, showOthers) { if (showOthers) inMonth else inMonth.filter { it.txn != null } }
     val byDay = remember(shown) { shown.groupBy { localDate(it.sms.date) } }
-    val senders = remember(state.senders, state.tags, category.id) { state.sendersFor(category.id) }
-    val sources = remember(state.senders, state.tags, category.id) { state.sourcesFor(category.id) }
+    val senders = remember(state.senders, state.tags, categoryIds) { state.sendersFor(categoryIds) }
+    val sources = remember(state.senders, state.tags, state.cardNames, categoryIds) { state.sourcesFor(categoryIds) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(category.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = { Text(category?.name ?: "Combined", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("Tag senders") }, onClick = { menu = false; onManageSenders() })
-                        DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
-                        DropdownMenuItem(text = { Text("Delete category") }, onClick = { menu = false; deleting = true })
+                    // The combined view has nothing to rename or delete.
+                    if (category != null) {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Tag senders") }, onClick = { menu = false; onManageSenders() })
+                            DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
+                            DropdownMenuItem(text = { Text("Delete category") }, onClick = { menu = false; deleting = true })
+                        }
                     }
                 },
             )
@@ -153,7 +175,10 @@ fun CategoryScreen(
                     }
                 }
             }
-            item { Summary(totals, sources, byCard.map { (k, t) -> cardLabel(k) to t }) }
+            item { Summary(totals, sources, byCard.map { it.copy(key = cardLabel(it.key)) }, available) }
+            if (trend.points.any { it.amount > 0 }) {
+                item { TrendCard(trend) }
+            }
             item {
                 Row(
                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -166,7 +191,12 @@ fun CategoryScreen(
             if (state.loading) {
                 item { Hint("Loading messages…") }
             } else if (senders.isEmpty()) {
-                item { Hint("No senders in this category yet. Use Tag senders in the menu to add one.") }
+                item {
+                    Hint(
+                        if (category == null) "Pick categories to add together on the Home screen."
+                        else "No senders in this category yet. Use Tag senders in the menu to add one.",
+                    )
+                }
             } else if (shown.isEmpty()) {
                 item {
                     Hint(
@@ -214,7 +244,7 @@ fun CategoryScreen(
     }
 
     if (renaming) {
-        var name by remember { mutableStateOf(category.name) }
+        var name by remember { mutableStateOf(category?.name ?: "") }
         AlertDialog(
             onDismissRequest = { renaming = false },
             title = { Text("Rename category") },
@@ -226,7 +256,7 @@ fun CategoryScreen(
     if (deleting) {
         AlertDialog(
             onDismissRequest = { deleting = false },
-            title = { Text("Delete ${category.name}?") },
+            title = { Text("Delete ${category?.name}?") },
             text = { Text("Senders tagged to it become untagged, and cards split into it go back to their sender's category. Your messages are not touched.") },
             confirmButton = { TextButton(onClick = { deleting = false; onDelete() }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
@@ -273,8 +303,11 @@ private fun cardLabelOf(key: String, withSender: Boolean, name: (String, String)
     return if (withSender) "$sender $card" else card
 }
 
+/** One card's line in "By card": its key (or label, once named), totals, and latest available amount. */
+private data class CardSummary(val key: String, val totals: Totals, val available: String?)
+
 @Composable
-private fun Summary(totals: Totals, sources: List<String>, byCard: List<Pair<String, Totals>>) {
+private fun Summary(totals: Totals, sources: List<String>, byCard: List<CardSummary>, available: String?) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth()) {
@@ -286,6 +319,10 @@ private fun Summary(totals: Totals, sources: List<String>, byCard: List<Pair<Str
                     Text("Received", style = MaterialTheme.typography.labelMedium)
                     Text(moneyMap(totals.received), style = MaterialTheme.typography.titleLarge, color = creditColor())
                 }
+            }
+            available?.let {
+                Spacer(Modifier.height(4.dp))
+                Text("Available $it", style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -304,9 +341,19 @@ private fun Summary(totals: Totals, sources: List<String>, byCard: List<Pair<Str
             if (byCard.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text("By card", style = MaterialTheme.typography.labelMedium)
-                byCard.forEach { (label, t) ->
+                byCard.forEach { (label, t, available) ->
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Column(Modifier.weight(1f)) {
+                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                            // Balance for an account, limit left for a card: the bank's own figure.
+                            available?.let {
+                                Text(
+                                    "Available $it",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                         if (t.spent.isNotEmpty()) {
                             Text("−" + moneyMap(t.spent), color = debitColor(), style = MaterialTheme.typography.bodyMedium)
                         }

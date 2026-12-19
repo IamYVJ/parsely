@@ -33,6 +33,12 @@ Website: https://iamyvj.github.io/parsely/
   accounts within two days (a card bill paid from savings, say) are marked *Between your accounts*. When both
   sides are in the same view, such as *All cards*, they are left out of Spent and Received.
 - A UPI alert that names no card but names your own UPI ID ("your VPA …") is grouped under that ID.
+- **Combined**: with two or more categories, Home has a *Combined* card. Pick categories (say every credit
+  card) to see them added together; tap it for the full view. Money moved between them is left out.
+- **Spent by month**: a category shows a bar chart of the last six months up to the month shown, for all cards
+  or the one picked. Tap a bar to read its amount.
+- **Available**: the latest balance or limit left the bank reported, per card under *By card*, or in the
+  summary when one card is in view.
 - **Category**: credits and debits grouped by day, with Spent and Received for the month. Switch to
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
   When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,
