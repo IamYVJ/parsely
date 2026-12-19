@@ -7,9 +7,10 @@ kotlin {
     sourceSets["main"].kotlin.apply {
         srcDirs(
             "src",
-            // The app's parser and tagging rules, compiled as is. They use no Android APIs.
+            // The app's parser, tagging rules and screen state, compiled as is. They use no Android APIs.
             "../../../app/src/main/java/dev/parsely/app/parse",
             "../../../app/src/main/java/dev/parsely/app/data",
+            "../../../app/src/main/java/dev/parsely/app/model",
         )
         // The rest of data/ is Android storage.
         exclude("**/TagStore.kt", "**/SmsRepository.kt")
@@ -18,6 +19,7 @@ kotlin {
     sourceSets["test"].kotlin.srcDirs(
         "../../../app/src/test/java/dev/parsely/app/parse",
         "../../../app/src/test/java/dev/parsely/app/data",
+        "../../../app/src/test/java/dev/parsely/app/model",
     )
 }
 

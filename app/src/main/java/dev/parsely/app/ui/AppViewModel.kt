@@ -16,7 +16,9 @@ import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransactionParser
 import dev.parsely.app.parse.TransferCandidate
 import dev.parsely.app.parse.Transfers
-import dev.parsely.app.parse.TxnType
+import dev.parsely.app.model.Entry
+import dev.parsely.app.model.SenderInfo
+import dev.parsely.app.model.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,85 +26,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/**
- * One message with its sender key, the card or account it is about (if it names one),
- * and, if it is one, the transaction in it.
- */
-data class Entry(
-    val sms: Sms,
-    val senderKey: String,
-    /** The card or account, after merges: a reissued card reads as the card it was merged into. */
-    val account: String?,
-    val txn: Transaction?,
-    /** The other side, when this looks like money moved between the user's own accounts; see [Transfers]. */
-    val transferWith: Long? = null,
-)
-
-data class SenderInfo(
-    val key: String,
-    /** The raw sender names seen for this key, e.g. "AD-HSBCIN", "VM-HSBCIN-S". */
-    val addresses: List<String>,
-    val count: Int,
-    val txnCount: Int,
-    val last: Sms,
-    /** Cards and accounts named in this sender's transactions, after merges, most used first. */
-    val accounts: List<AccountInfo>,
-    /** The same before merges, so the tag dialog can show and undo them. */
-    val rawAccounts: List<AccountInfo>,
-)
-
-data class UiState(
-    val loading: Boolean = true,
-    val entries: List<Entry> = emptyList(),
-    val senders: List<SenderInfo> = emptyList(),
-    val categories: List<Category> = emptyList(),
-    /** Tag key to category id; see [Tags]. */
-    val tags: Map<String, String> = emptyMap(),
-    /** Card key to name; see [Cards]. */
-    val cardNames: Map<String, String> = emptyMap(),
-    /** Card key of a merged card to the account it was merged into. */
-    val aliases: Map<String, String> = emptyMap(),
-    /** Card keys the user has already seen in the tag dialog. */
-    val knownCards: Set<String> = emptySet(),
-    /** Categories picked for the combined view on Home. */
-    val combined: Set<String> = emptySet(),
-) {
-    fun cardName(senderKey: String, account: String): String = Cards.nameOf(cardNames, senderKey, account)
-
-    /** Cards of a split sender that are not placed in a category yet. */
-    fun newCards(s: SenderInfo): List<String> = Cards.newCards(tags, knownCards, s.key, s.accounts)
-
-    val sendersWithNewCards: List<SenderInfo> get() = senders.filter { newCards(it).isNotEmpty() }
-
-    /** The saved state of [senderKey], as the tag dialog starts from. */
-    fun editFor(senderKey: String): SenderEdit = SenderEdit(
-        whole = tags[senderKey],
-        perAccount = Tags.accountTags(tags, senderKey),
-        names = Cards.forSender(cardNames, senderKey),
-        aliases = Cards.forSender(aliases, senderKey),
-    )
-
-    fun categoryOf(e: Entry): String? = Tags.categoryOf(tags, e.senderKey, e.account)
-
-    fun entriesFor(categoryId: String): List<Entry> = entriesFor(setOf(categoryId))
-
-    /** Entries in any of [categoryIds]. Each entry is in one category, so none is counted twice. */
-    fun entriesFor(categoryIds: Set<String>): List<Entry> =
-        entries.filter { categoryOf(it) in categoryIds }
-
-    fun sendersFor(categoryId: String): List<SenderInfo> = sendersFor(setOf(categoryId))
-
-    fun sendersFor(categoryIds: Set<String>): List<SenderInfo> =
-        senders.filter { s -> categoryIds.any { Tags.senderIn(tags, s.key, it) } }
-
-    /** What feeds these categories, e.g. "HSBCIN", "HDFCBK Regalia". */
-    fun sourcesFor(categoryIds: Set<String>): List<String> = sendersFor(categoryIds).flatMap { s ->
-        val whole = if (tags[s.key] in categoryIds) listOf(s.key) else emptyList()
-        whole + Tags.accountTags(tags, s.key).filterValues { it in categoryIds }.keys.sorted()
-            .map { "${s.key} ${cardName(s.key, it)}" }
-    }
-}
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val sms = SmsRepository(app)
@@ -224,35 +147,4 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.setCombined(if (categoryId in now) now - categoryId else now + categoryId)
         refreshTags()
     }
-}
-
-data class Totals(
-    val spent: Map<String, Double>,
-    val received: Map<String, Double>,
-    val count: Int,
-    /** Money moved between two accounts that are both in the list, left out of spent and received. */
-    val moved: Map<String, Double> = emptyMap(),
-)
-
-/**
- * Spent and received for these entries. A transfer whose two sides are both in the list nets
- * to nothing, so it is left out and reported as [Totals.moved] instead.
- */
-fun List<Entry>.totals(): Totals {
-    val spent = HashMap<String, Double>()
-    val received = HashMap<String, Double>()
-    val moved = HashMap<String, Double>()
-    val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
-    var count = 0
-    for (e in this) {
-        val t = e.txn ?: continue
-        if (e.transferWith != null && e.transferWith in ids) {
-            if (t.type == TxnType.DEBIT) moved[t.currency] = (moved[t.currency] ?: 0.0) + t.amount
-            continue
-        }
-        count++
-        val bucket = if (t.type == TxnType.DEBIT) spent else received
-        bucket[t.currency] = (bucket[t.currency] ?: 0.0) + t.amount
-    }
-    return Totals(spent, received, count, moved)
 }

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Tags
+import dev.parsely.app.model.*
 
 private enum class SenderFilter(val label: String) {
     Banks("With transactions"),

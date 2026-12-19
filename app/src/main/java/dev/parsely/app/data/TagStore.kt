@@ -5,8 +5,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-data class Category(val id: String, val name: String)
-
 /**
  * Keeps the user's categories and which sender, or which card or account of a sender,
  * belongs to which category.

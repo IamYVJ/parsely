@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
+import dev.parsely.app.model.*
 import dev.parsely.app.parse.TxnType
 import java.time.YearMonth
 

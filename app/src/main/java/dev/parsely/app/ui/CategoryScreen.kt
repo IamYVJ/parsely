@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Tags
+import dev.parsely.app.model.*
 import dev.parsely.app.parse.TxnType
 import java.time.LocalDate
 import java.time.YearMonth
@@ -89,13 +90,10 @@ fun CategoryScreen(
 
     val all = remember(state.entries, state.tags, categoryIds) { state.entriesFor(categoryIds) }
     // With more than one sender, a card is labelled with its sender too.
-    val multiSender = remember(all) { all.filter { it.txn != null }.map { it.senderKey }.distinct().size > 1 }
-    fun cardLabel(key: String): String = cardLabelOf(key, multiSender, state::cardName)
+    val multiSender = remember(all) { all.manySenders() }
+    fun label(key: String): String = cardLabel(key, multiSender, state::cardName)
     // Cards and accounts in this category's transactions, most used first.
-    val cards = remember(all) {
-        all.filter { it.txn != null }.groupingBy { it.cardKey() }.eachCount()
-            .entries.sortedByDescending { it.value }.map { it.key }
-    }
+    val cards = remember(all) { all.cardKeys() }
     val card = selectedCard?.takeIf { cards.size > 1 && it in cards }
     val inMonthAllCards = remember(all, month) { if (month == null) all else all.filter { yearMonth(it.sms.date) == month } }
     val inMonth = remember(inMonthAllCards, card) {
@@ -103,20 +101,11 @@ fun CategoryScreen(
     }
     val totals = remember(inMonth) { inMonth.totals() }
     val byCard = remember(inMonthAllCards, all, cards, card) {
-        if (cards.size < 2 || card != null) emptyList()
-        else cards.mapNotNull { k ->
-            val t = inMonthAllCards.filter { it.cardKey() == k }.totals()
-            if (t.count == 0) return@mapNotNull null
-            // Entries are newest first, so the first balance is the latest.
-            val latest = all.firstOrNull { it.cardKey() == k && it.txn?.balance != null }?.txn
-            CardSummary(k, t, latest?.let { money(it.balance!!, it.currency) })
-        }
+        if (cards.size < 2 || card != null) emptyList() else cardSummaries(all, inMonthAllCards, cards)
     }
     // With one card in view, its latest available amount goes in the summary instead.
     val available = remember(all, cards, card) {
-        val key = card ?: cards.singleOrNull()
-        if (key == null) null
-        else all.firstOrNull { it.cardKey() == key && it.txn?.balance != null }?.txn?.let { money(it.balance!!, it.currency) }
+        (card ?: cards.singleOrNull())?.let { all.latestAvailable(it) }
     }
     // Spending trend: the six months up to the one shown, for the card picked.
     val trendEnd = month ?: YearMonth.now()
@@ -170,12 +159,12 @@ fun CategoryScreen(
                     ) {
                         FilterChip(selected = card == null, onClick = { selectedCard = null }, label = { Text("All cards") })
                         cards.forEach { k ->
-                            FilterChip(selected = card == k, onClick = { selectedCard = k }, label = { Text(cardLabel(k)) })
+                            FilterChip(selected = card == k, onClick = { selectedCard = k }, label = { Text(label(k)) })
                         }
                     }
                 }
             }
-            item { Summary(totals, sources, byCard.map { it.copy(key = cardLabel(it.key)) }, available) }
+            item { Summary(totals, sources, byCard, ::label, available) }
             if (trend.points.any { it.amount > 0 }) {
                 item { TrendCard(trend) }
             }
@@ -290,24 +279,14 @@ private fun MonthBar(month: YearMonth?, onChange: (YearMonth?) -> Unit) {
     }
 }
 
-private const val NO_CARD = ""
-
-/** The card an entry is grouped under in the card picker: sender key and account, so banks stay apart. */
-private fun Entry.cardKey(): String = Tags.accountKey(senderKey, account ?: NO_CARD)
-
-/** "Regalia", or "HDFCBK Regalia" when the category has more than one sender. */
-private fun cardLabelOf(key: String, withSender: Boolean, name: (String, String) -> String): String {
-    val sender = key.substringBefore('|')
-    val account = key.substringAfter('|')
-    val card = if (account == NO_CARD) "No card named" else name(sender, account)
-    return if (withSender) "$sender $card" else card
-}
-
-/** One card's line in "By card": its key (or label, once named), totals, and latest available amount. */
-private data class CardSummary(val key: String, val totals: Totals, val available: String?)
-
 @Composable
-private fun Summary(totals: Totals, sources: List<String>, byCard: List<CardSummary>, available: String?) {
+private fun Summary(
+    totals: Totals,
+    sources: List<String>,
+    byCard: List<CardSummary>,
+    label: (cardKey: String) -> String,
+    available: Money?,
+) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
             Row(Modifier.fillMaxWidth()) {
@@ -322,7 +301,7 @@ private fun Summary(totals: Totals, sources: List<String>, byCard: List<CardSumm
             }
             available?.let {
                 Spacer(Modifier.height(4.dp))
-                Text("Available $it", style = MaterialTheme.typography.bodyMedium)
+                Text("Available ${money(it.amount, it.currency)}", style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -341,14 +320,14 @@ private fun Summary(totals: Totals, sources: List<String>, byCard: List<CardSumm
             if (byCard.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text("By card", style = MaterialTheme.typography.labelMedium)
-                byCard.forEach { (label, t, available) ->
+                byCard.forEach { (key, t, cardAvailable) ->
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                            Text(label(key), style = MaterialTheme.typography.bodyMedium)
                             // Balance for an account, limit left for a card: the bank's own figure.
-                            available?.let {
+                            cardAvailable?.let {
                                 Text(
-                                    "Available $it",
+                                    "Available ${money(it.amount, it.currency)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

@@ -50,9 +50,15 @@ Website: https://iamyvj.github.io/parsely/
 Requires JDK 17 and the Android SDK (API 35).
 
 ```
-./gradlew testDebugUnitTest   # parser tests
+./gradlew testDebugUnitTest   # all tests, screen tests included (Robolectric, no emulator needed)
 ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 ```
 
-The transaction parser lives in `app/src/main/java/dev/parsely/app/parse/` and is plain Kotlin,
-so new bank formats can be added with a test in `TransactionParserTest`.
+The parser (`parse/`), tagging and card rules (`data/`, apart from `TagStore` and `SmsRepository`) and
+screen state (`model/`) are plain Kotlin. Their tests also run without the Android SDK:
+
+```
+./gradlew -p tools/sms-lab/eval test
+```
+
+New bank formats can be added with a test in `TransactionParserTest`.

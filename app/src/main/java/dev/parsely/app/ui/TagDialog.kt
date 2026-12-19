@@ -47,6 +47,7 @@ import dev.parsely.app.data.AccountInfo
 import dev.parsely.app.data.Cards
 import dev.parsely.app.data.Category
 import dev.parsely.app.data.SenderEdit
+import dev.parsely.app.model.*
 
 /** Id prefix for a category made in the tag dialog but not created yet. */
 private const val PENDING_PREFIX = "pending:"
