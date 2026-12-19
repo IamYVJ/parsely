@@ -109,6 +109,10 @@ object TransactionParser {
     )
     private val endingRx = Regex("""(?i)ending(?:\s+with|\s+in)?\s+(\d{3,6})""")
 
+    // Only the user's own UPI ID: "your VPA abc@okhdfc". "to VPA", "from VPA" and
+    // "a/c linked to VPA" name the other party.
+    private val ownVpaRx = Regex("""(?i)\byour\s+(?:upi\s+)?(?:vpa|upi\s+id)\s*[:\-]?\s*([a-z0-9.\-_]+@[a-z]+)\b(?!\.[a-z])""")
+
     fun parse(body: String): Transaction? {
         val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
         if (ignoreRx.containsMatchIn(text)) return null
@@ -218,11 +222,15 @@ object TransactionParser {
         } ?: ""
     }
 
-    /** The masked account or card a message is about, e.g. "XX1234", for any message. */
+    /**
+     * The masked account or card a message is about, e.g. "XX1234", for any message.
+     * Failing that, the user's own UPI ID when the message names it, e.g. "abc@okhdfc".
+     */
     fun accountOf(body: String): String? {
         val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ")
         accountRx.find(text)?.let { return "XX" + it.groupValues[2].takeLast(4) }
         endingRx.find(text)?.let { return "XX" + it.groupValues[1].takeLast(4) }
+        ownVpaRx.find(text)?.let { return it.groupValues[1].lowercase() }
         return null
     }
 

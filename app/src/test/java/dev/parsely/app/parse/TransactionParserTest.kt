@@ -230,4 +230,14 @@ class TransactionParserTest {
     @Test fun cardGluedToBankNameStillReads() {
         assertEquals("XX4321", TransactionParser.accountOf("INR 450.00 is spent on your BOBCARD ending 4321 at SHOP"))
     }
+
+    @Test fun ownUpiIdIsTheAccountWhenNoCardIsNamed() {
+        assertEquals("abc@okhdfc", TransactionParser.accountOf("Rs 250 debited via UPI from your VPA abc@okhdfc to swiggy@icici on 05-12"))
+    }
+
+    @Test fun otherPartysUpiIdIsNeverTheAccount() {
+        assertNull(TransactionParser.accountOf("Rs 250 debited via UPI to VPA swiggy@icici on 05-12. Ref 1234"))
+        assertNull(TransactionParser.accountOf("Rs 250 credited on 05-12 from VPA friend@ybl. Ref 1234"))
+        assertEquals("XX1234", TransactionParser.accountOf("Rs. 9.00 credited to a/c XXXXXX1234 on 05-12-26 by a/c linked to VPA friend@okaxis"))
+    }
 }

@@ -29,6 +29,10 @@ Website: https://iamyvj.github.io/parsely/
 - **New cards**: when a split sender starts sending messages for a card you haven't placed, it gets a *New*
   badge in Tag senders and a banner on Home. Until you place it, it goes under *Everything else*.
 - Tap a transaction and choose *Move, name or merge* to open that card's tag dialog straight from a category.
+- **Transfers between your own accounts**: a debit and a credit of the same amount on two of your cards or
+  accounts within two days (a card bill paid from savings, say) are marked *Between your accounts*. When both
+  sides are in the same view, such as *All cards*, they are left out of Spent and Received.
+- A UPI alert that names no card but names your own UPI ID ("your VPA …") is grouped under that ID.
 - **Category**: credits and debits grouped by day, with Spent and Received for the month. Switch to
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
   When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,

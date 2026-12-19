@@ -14,6 +14,8 @@ import dev.parsely.app.data.Tags
 import dev.parsely.app.parse.SenderKey
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransactionParser
+import dev.parsely.app.parse.TransferCandidate
+import dev.parsely.app.parse.Transfers
 import dev.parsely.app.parse.TxnType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,8 @@ data class Entry(
     /** The card or account, after merges: a reissued card reads as the card it was merged into. */
     val account: String?,
     val txn: Transaction?,
+    /** The other side, when this looks like money moved between the user's own accounts; see [Transfers]. */
+    val transferWith: Long? = null,
 )
 
 data class SenderInfo(
@@ -139,7 +143,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             raw[m.id] = acct
             Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn)
         }
-        val senders = entries.groupBy { it.senderKey }.map { (key, list) ->
+        val pairs = Transfers.pair(
+            entries.mapNotNull { e ->
+                e.txn?.let { TransferCandidate(e.sms.id, e.sms.date, it.type, it.amount, it.currency, e.account) }
+            },
+        )
+        val paired = if (pairs.isEmpty()) entries else entries.map { e -> pairs[e.sms.id]?.let { e.copy(transferWith = it) } ?: e }
+        return paired to senders(paired, raw, aliases)
+    }
+
+    private fun senders(entries: List<Entry>, raw: Map<Long, String?>, aliases: Map<String, String>): List<SenderInfo> {
+        return entries.groupBy { it.senderKey }.map { (key, list) ->
             val rawAccounts = list.mapNotNull { e -> raw[e.sms.id]?.let { it to e } }.groupBy({ it.first }, { it.second })
                 .map { (acct, es) -> AccountInfo(acct, es.size, es.count { it.txn != null }) }
                 // An account that only shows up outside transactions is usually a misread number.
@@ -155,7 +169,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 rawAccounts = rawAccounts,
             )
         }.sortedByDescending { it.last.date }
-        return entries to senders
     }
 
     fun addCategory(name: String): Category? {
@@ -197,17 +210,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-data class Totals(val spent: Map<String, Double>, val received: Map<String, Double>, val count: Int)
+data class Totals(
+    val spent: Map<String, Double>,
+    val received: Map<String, Double>,
+    val count: Int,
+    /** Money moved between two accounts that are both in the list, left out of spent and received. */
+    val moved: Map<String, Double> = emptyMap(),
+)
 
+/**
+ * Spent and received for these entries. A transfer whose two sides are both in the list nets
+ * to nothing, so it is left out and reported as [Totals.moved] instead.
+ */
 fun List<Entry>.totals(): Totals {
     val spent = HashMap<String, Double>()
     val received = HashMap<String, Double>()
+    val moved = HashMap<String, Double>()
+    val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
     var count = 0
     for (e in this) {
         val t = e.txn ?: continue
+        if (e.transferWith != null && e.transferWith in ids) {
+            if (t.type == TxnType.DEBIT) moved[t.currency] = (moved[t.currency] ?: 0.0) + t.amount
+            continue
+        }
         count++
         val bucket = if (t.type == TxnType.DEBIT) spent else received
         bucket[t.currency] = (bucket[t.currency] ?: 0.0) + t.amount
     }
-    return Totals(spent, received, count)
+    return Totals(spent, received, count, moved)
 }

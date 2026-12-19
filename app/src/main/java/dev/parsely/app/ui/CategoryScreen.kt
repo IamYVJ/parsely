@@ -294,6 +294,13 @@ private fun Summary(totals: Totals, sources: List<String>, byCard: List<Pair<Str
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (totals.moved.isNotEmpty()) {
+                Text(
+                    "Leaves out ${moneyMap(totals.moved)} moved between these cards and accounts",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (byCard.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text("By card", style = MaterialTheme.typography.labelMedium)
@@ -373,7 +380,12 @@ private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: ()
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        listOfNotNull(timeOf(entry.sms.date), cardName, entry.senderKey).joinToString(" · "),
+                        listOfNotNull(
+                            timeOf(entry.sms.date),
+                            cardName,
+                            entry.senderKey,
+                            if (entry.transferWith != null) "Between your accounts" else null,
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
