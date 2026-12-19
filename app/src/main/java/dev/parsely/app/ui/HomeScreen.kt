@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -78,6 +79,10 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                val withNew = state.sendersWithNewCards
+                if (withNew.isNotEmpty()) {
+                    item(key = "new-cards") { NewCardsBanner(withNew.map { it.key }, onClick = onTagSenders) }
+                }
                 item {
                     Text(
                         "This month · ${monthLabel(YearMonth.now())}",
@@ -89,6 +94,28 @@ fun HomeScreen(
                     CategoryCard(state, c, onClick = { onOpenCategory(c.id) })
                 }
             }
+        }
+    }
+}
+
+/** Split senders with a card that is not placed in a category yet. */
+@Composable
+private fun NewCardsBanner(senderKeys: List<String>, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                if (senderKeys.size == 1) "New card from ${senderKeys[0]}" else "New cards from ${senderKeys.joinToString()}",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+            Text(
+                "It goes under Everything else for now. Tap to put it in a category.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
         }
     }
 }

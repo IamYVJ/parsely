@@ -23,6 +23,12 @@ Website: https://iamyvj.github.io/parsely/
   `HDFCBK` for both a savings account `XX1234` and a credit card `XX5678`), its tag dialog offers
   *Together* (the whole sender in one category) or *Split by card* (each card or account in its own category,
   with *Everything else* for other cards and messages that name none).
+- **Cards**: in the tag dialog, each card's menu lets you name it (shown instead of `XX1234` everywhere),
+  mark it as the same card as another (for a replaced or reissued card), or separate it again. Cards seen in
+  only one transaction are tucked under *Show more*, since they are often misread numbers.
+- **New cards**: when a split sender starts sending messages for a card you haven't placed, it gets a *New*
+  badge in Tag senders and a banner on Home. Until you place it, it goes under *Everything else*.
+- Tap a transaction and choose *Move, name or merge* to open that card's tag dialog straight from a category.
 - **Category**: credits and debits grouped by day, with Spent and Received for the month. Switch to
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
   When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,

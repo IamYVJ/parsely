@@ -220,4 +220,14 @@ class TransactionParserTest {
         assertEquals("9876543210", SenderKey.of("+91 98765 43210"))
         assertEquals("9876543210", SenderKey.of("09876543210"))
     }
+
+    @Test fun accountNeedsWordStartForAc() {
+        // "Mac 59990" in an offer is a price, not account 59990.
+        assertNull(TransactionParser.accountOf("Phone Rs 19990* Mac 59990* Tab 24990*. T&C apply"))
+        assertEquals("XX3456", TransactionParser.accountOf("Rs 500 debited from Ac 123456 on 05-12"))
+    }
+
+    @Test fun cardGluedToBankNameStillReads() {
+        assertEquals("XX4321", TransactionParser.accountOf("INR 450.00 is spent on your BOBCARD ending 4321 at SHOP"))
+    }
 }

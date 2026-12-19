@@ -3,7 +3,10 @@ package dev.parsely.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.parsely.app.data.AccountInfo
+import dev.parsely.app.data.Cards
 import dev.parsely.app.data.Category
+import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Sms
 import dev.parsely.app.data.SmsRepository
 import dev.parsely.app.data.TagStore
@@ -24,10 +27,13 @@ import kotlinx.coroutines.withContext
  * One message with its sender key, the card or account it is about (if it names one),
  * and, if it is one, the transaction in it.
  */
-data class Entry(val sms: Sms, val senderKey: String, val account: String?, val txn: Transaction?)
-
-/** A card or account seen in a sender's messages. */
-data class AccountInfo(val account: String, val count: Int, val txnCount: Int)
+data class Entry(
+    val sms: Sms,
+    val senderKey: String,
+    /** The card or account, after merges: a reissued card reads as the card it was merged into. */
+    val account: String?,
+    val txn: Transaction?,
+)
 
 data class SenderInfo(
     val key: String,
@@ -36,8 +42,10 @@ data class SenderInfo(
     val count: Int,
     val txnCount: Int,
     val last: Sms,
-    /** Cards and accounts named in this sender's transactions, most used first. */
+    /** Cards and accounts named in this sender's transactions, after merges, most used first. */
     val accounts: List<AccountInfo>,
+    /** The same before merges, so the tag dialog can show and undo them. */
+    val rawAccounts: List<AccountInfo>,
 )
 
 data class UiState(
@@ -47,7 +55,28 @@ data class UiState(
     val categories: List<Category> = emptyList(),
     /** Tag key to category id; see [Tags]. */
     val tags: Map<String, String> = emptyMap(),
+    /** Card key to name; see [Cards]. */
+    val cardNames: Map<String, String> = emptyMap(),
+    /** Card key of a merged card to the account it was merged into. */
+    val aliases: Map<String, String> = emptyMap(),
+    /** Card keys the user has already seen in the tag dialog. */
+    val knownCards: Set<String> = emptySet(),
 ) {
+    fun cardName(senderKey: String, account: String): String = Cards.nameOf(cardNames, senderKey, account)
+
+    /** Cards of a split sender that are not placed in a category yet. */
+    fun newCards(s: SenderInfo): List<String> = Cards.newCards(tags, knownCards, s.key, s.accounts)
+
+    val sendersWithNewCards: List<SenderInfo> get() = senders.filter { newCards(it).isNotEmpty() }
+
+    /** The saved state of [senderKey], as the tag dialog starts from. */
+    fun editFor(senderKey: String): SenderEdit = SenderEdit(
+        whole = tags[senderKey],
+        perAccount = Tags.accountTags(tags, senderKey),
+        names = Cards.forSender(cardNames, senderKey),
+        aliases = Cards.forSender(aliases, senderKey),
+    )
+
     fun categoryOf(e: Entry): String? = Tags.categoryOf(tags, e.senderKey, e.account)
 
     fun entriesFor(categoryId: String): List<Entry> =
@@ -56,10 +85,11 @@ data class UiState(
     fun sendersFor(categoryId: String): List<SenderInfo> =
         senders.filter { Tags.senderIn(tags, it.key, categoryId) }
 
-    /** What feeds a category, e.g. "HSBCIN", "HDFCBK XX1234". */
+    /** What feeds a category, e.g. "HSBCIN", "HDFCBK Regalia". */
     fun sourcesFor(categoryId: String): List<String> = sendersFor(categoryId).flatMap { s ->
         val whole = if (tags[s.key] == categoryId) listOf(s.key) else emptyList()
-        whole + Tags.accountTags(tags, s.key).filterValues { it == categoryId }.keys.sorted().map { "${s.key} $it" }
+        whole + Tags.accountTags(tags, s.key).filterValues { it == categoryId }.keys.sorted()
+            .map { "${s.key} ${cardName(s.key, it)}" }
     }
 }
 
@@ -67,40 +97,62 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val sms = SmsRepository(app)
     private val store = TagStore(app)
 
-    private val _state = MutableStateFlow(UiState(categories = store.categories(), tags = store.tags()))
+    private val _state = MutableStateFlow(
+        UiState(
+            categories = store.categories(),
+            tags = store.tags(),
+            cardNames = store.cardNames(),
+            aliases = store.aliases(),
+            knownCards = store.knownCards(),
+        ),
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     // Parsing is the slow part, so each message is parsed once.
     private val parsed = HashMap<Long, Transaction?>()
+    private var inbox: List<Sms> = emptyList()
 
     fun load() {
         viewModelScope.launch {
-            val inbox = sms.inbox()
-            val (entries, senders) = withContext(Dispatchers.Default) { build(inbox) }
-            _state.update { it.copy(loading = false, entries = entries, senders = senders) }
+            inbox = sms.inbox()
+            rebuild()
         }
     }
 
-    private fun build(inbox: List<Sms>): Pair<List<Entry>, List<SenderInfo>> {
+    /** Rebuilds entries from the last inbox read, e.g. after cards were merged. */
+    private suspend fun rebuild() {
+        val aliases = _state.value.aliases
+        val (entries, senders) = withContext(Dispatchers.Default) { build(inbox, aliases) }
+        _state.update { it.copy(loading = false, entries = entries, senders = senders) }
+    }
+
+    private fun build(inbox: List<Sms>, aliases: Map<String, String>): Pair<List<Entry>, List<SenderInfo>> {
+        // Raw card per message, before merges.
+        val raw = HashMap<Long, String?>()
         val entries = inbox.map { m ->
             val txn = synchronized(parsed) {
                 if (parsed.containsKey(m.id)) parsed[m.id]
                 else TransactionParser.parse(m.body).also { parsed[m.id] = it }
             }
-            Entry(m, SenderKey.of(m.address), txn?.account ?: TransactionParser.accountOf(m.body), txn)
+            val key = SenderKey.of(m.address)
+            val acct = txn?.account ?: TransactionParser.accountOf(m.body)
+            raw[m.id] = acct
+            Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn)
         }
         val senders = entries.groupBy { it.senderKey }.map { (key, list) ->
+            val rawAccounts = list.mapNotNull { e -> raw[e.sms.id]?.let { it to e } }.groupBy({ it.first }, { it.second })
+                .map { (acct, es) -> AccountInfo(acct, es.size, es.count { it.txn != null }) }
+                // An account that only shows up outside transactions is usually a misread number.
+                .filter { it.txnCount > 0 }
+                .sortedByDescending { it.txnCount }
             SenderInfo(
                 key = key,
                 addresses = list.map { it.sms.address }.distinct(),
                 count = list.size,
                 txnCount = list.count { it.txn != null },
                 last = list.first().sms, // inbox is newest first
-                accounts = list.filter { it.account != null }.groupBy { it.account!! }
-                    .map { (acct, es) -> AccountInfo(acct, es.size, es.count { it.txn != null }) }
-                    // An account that only shows up outside transactions is usually a misread number.
-                    .filter { it.txnCount > 0 }
-                    .sortedByDescending { it.txnCount },
+                accounts = Cards.group(rawAccounts) { Cards.resolve(aliases, key, it) },
+                rawAccounts = rawAccounts,
             )
         }.sortedByDescending { it.last.date }
         return entries to senders
@@ -124,14 +176,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshTags()
     }
 
-    /** Tags [senderKey] as a whole with [whole], and the given cards or accounts with their own category. */
-    fun setSenderTags(senderKey: String, whole: String?, accounts: Map<String, String> = emptyMap()) {
-        store.setSenderTags(senderKey, whole, accounts)
+    /** Saves the tag dialog's changes for [senderKey]; [listed] are the cards it showed. */
+    fun saveSender(senderKey: String, edit: SenderEdit, listed: Collection<String>) {
+        val mergesChanged = edit.aliases != _state.value.editFor(senderKey).aliases
+        store.saveSender(senderKey, edit, listed)
         refreshTags()
+        if (mergesChanged) viewModelScope.launch { rebuild() }
     }
 
     private fun refreshTags() {
-        _state.update { it.copy(categories = store.categories(), tags = store.tags()) }
+        _state.update {
+            it.copy(
+                categories = store.categories(),
+                tags = store.tags(),
+                cardNames = store.cardNames(),
+                aliases = store.aliases(),
+                knownCards = store.knownCards(),
+            )
+        }
     }
 }
 

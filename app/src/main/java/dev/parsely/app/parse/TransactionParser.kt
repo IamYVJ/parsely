@@ -103,8 +103,9 @@ object TransactionParser {
     // "debited to HDFC Bank A/C ..." names the user's own bank, not a payee.
     private val ownBankRx = Regex("""(?i)\bbank$""")
 
+    // A bare "ac" must start a word ("Mac 59990" is not an account); "card" need not ("BOBCARD 4321").
     private val accountRx = Regex(
-        """(?i)(?:a/c|acct|account|ac|card)(?:\s*(?:no\.?|number|ending(?:\s+with|\s+in)?))?\W{0,4}([x*.]{1,12}\s?)?(\d{3,6})\b""",
+        """(?i)(?:a/c|acct|account|(?<![a-z])ac|card)(?:\s*(?:no\.?|number|ending(?:\s+with|\s+in)?))?\W{0,4}([x*.]{1,12}\s?)?(\d{3,6})\b""",
     )
     private val endingRx = Regex("""(?i)ending(?:\s+with|\s+in)?\s+(\d{3,6})""")
 

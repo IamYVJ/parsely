@@ -54,6 +54,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
+import dev.parsely.app.data.SenderEdit
+import dev.parsely.app.data.Tags
 import dev.parsely.app.parse.TxnType
 import java.time.LocalDate
 import java.time.YearMonth
@@ -67,34 +69,38 @@ fun CategoryScreen(
     onManageSenders: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
+    onAddCategory: (name: String) -> Category?,
+    onSaveSender: (senderKey: String, edit: SenderEdit, listed: Collection<String>) -> Unit,
 ) {
     // Month shown, as "yyyy-MM"; null shows all time.
     var monthKey by rememberSaveable { mutableStateOf<String?>(YearMonth.now().toString()) }
     val month = monthKey?.let { YearMonth.parse(it) }
     var showOthers by rememberSaveable { mutableStateOf(false) }
     // Card or account shown; null shows them together.
-    var cardKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedCard by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(setOf<Long>()) }
+    // The card whose tag dialog is open from a transaction: sender key and account.
+    var cardDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val all = remember(state.entries, state.tags, category.id) { state.entriesFor(category.id) }
-    // With more than one sender, a card is named with its sender, so "XX1234" from two banks stays apart.
+    // With more than one sender, a card is labelled with its sender too.
     val multiSender = remember(all) { all.filter { it.txn != null }.map { it.senderKey }.distinct().size > 1 }
-    fun Entry.cardKey(): String = cardKeyOf(this, multiSender)
+    fun cardLabel(key: String): String = cardLabelOf(key, multiSender, state::cardName)
     // Cards and accounts in this category's transactions, most used first.
-    val cards = remember(all, multiSender) {
+    val cards = remember(all) {
         all.filter { it.txn != null }.groupingBy { it.cardKey() }.eachCount()
             .entries.sortedByDescending { it.value }.map { it.key }
     }
-    val card = cardKey?.takeIf { cards.size > 1 && it in cards }
+    val card = selectedCard?.takeIf { cards.size > 1 && it in cards }
     val inMonthAllCards = remember(all, month) { if (month == null) all else all.filter { yearMonth(it.sms.date) == month } }
-    val inMonth = remember(inMonthAllCards, card, multiSender) {
+    val inMonth = remember(inMonthAllCards, card) {
         if (card == null) inMonthAllCards else inMonthAllCards.filter { it.cardKey() == card }
     }
     val totals = remember(inMonth) { inMonth.totals() }
-    val byCard = remember(inMonthAllCards, cards, card, multiSender) {
+    val byCard = remember(inMonthAllCards, cards, card) {
         if (cards.size < 2 || card != null) emptyList()
         else cards.map { k -> k to inMonthAllCards.filter { it.cardKey() == k }.totals() }.filter { it.second.count > 0 }
     }
@@ -140,14 +146,14 @@ fun CategoryScreen(
                         Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilterChip(selected = card == null, onClick = { cardKey = null }, label = { Text("All cards") })
+                        FilterChip(selected = card == null, onClick = { selectedCard = null }, label = { Text("All cards") })
                         cards.forEach { k ->
-                            FilterChip(selected = card == k, onClick = { cardKey = k }, label = { Text(cardLabel(k)) })
+                            FilterChip(selected = card == k, onClick = { selectedCard = k }, label = { Text(cardLabel(k)) })
                         }
                     }
                 }
             }
-            item { Summary(totals, sources, byCard) }
+            item { Summary(totals, sources, byCard.map { (k, t) -> cardLabel(k) to t }) }
             item {
                 Row(
                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -173,13 +179,37 @@ fun CategoryScreen(
                 item(key = "day-$day") { DayHeader(day) }
                 items(entries, key = { it.sms.id }) { e ->
                     val open = e.sms.id in expanded
+                    val acct = e.account
+                    // Only cards seen in transactions are listed in the tag dialog.
+                    val cardAction = e.txn != null && acct != null
                     EntryRow(
                         entry = e,
+                        cardName = acct?.let { state.cardName(e.senderKey, it) },
                         open = open,
                         onClick = { expanded = if (open) expanded - e.sms.id else expanded + e.sms.id },
+                        onCard = if (!cardAction || acct == null) null else { { cardDialog = e.senderKey to acct } },
                     )
                 }
             }
+        }
+    }
+
+    cardDialog?.let { (senderKey, account) ->
+        val sender = state.senders.firstOrNull { it.key == senderKey }
+        if (sender != null) {
+            TagDialog(
+                sender = sender,
+                categories = state.categories,
+                saved = state.editFor(senderKey),
+                newCards = state.newCards(sender),
+                highlight = account,
+                onDismiss = { cardDialog = null },
+                onAddCategory = onAddCategory,
+                onSave = { edit, listed ->
+                    onSaveSender(senderKey, edit, listed)
+                    cardDialog = null
+                },
+            )
         }
     }
 
@@ -230,15 +260,18 @@ private fun MonthBar(month: YearMonth?, onChange: (YearMonth?) -> Unit) {
     }
 }
 
-private const val NO_CARD = "no card named"
+private const val NO_CARD = ""
 
-/** The card or account an entry is grouped under in the card picker, e.g. "XX1234" or "HDFCBK XX1234". */
-private fun cardKeyOf(e: Entry, withSender: Boolean): String {
-    val card = e.account ?: NO_CARD
-    return if (withSender) "${e.senderKey} $card" else card
+/** The card an entry is grouped under in the card picker: sender key and account, so banks stay apart. */
+private fun Entry.cardKey(): String = Tags.accountKey(senderKey, account ?: NO_CARD)
+
+/** "Regalia", or "HDFCBK Regalia" when the category has more than one sender. */
+private fun cardLabelOf(key: String, withSender: Boolean, name: (String, String) -> String): String {
+    val sender = key.substringBefore('|')
+    val account = key.substringAfter('|')
+    val card = if (account == NO_CARD) "No card named" else name(sender, account)
+    return if (withSender) "$sender $card" else card
 }
-
-private fun cardLabel(key: String): String = if (key == NO_CARD) "No card named" else key
 
 @Composable
 private fun Summary(totals: Totals, sources: List<String>, byCard: List<Pair<String, Totals>>) {
@@ -264,9 +297,9 @@ private fun Summary(totals: Totals, sources: List<String>, byCard: List<Pair<Str
             if (byCard.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text("By card", style = MaterialTheme.typography.labelMedium)
-                byCard.forEach { (k, t) ->
+                byCard.forEach { (label, t) ->
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(cardLabel(k), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         if (t.spent.isNotEmpty()) {
                             Text("−" + moneyMap(t.spent), color = debitColor(), style = MaterialTheme.typography.bodyMedium)
                         }
@@ -299,7 +332,7 @@ private fun Hint(text: String) {
 }
 
 @Composable
-private fun EntryRow(entry: Entry, open: Boolean, onClick: () -> Unit) {
+private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: () -> Unit, onCard: (() -> Unit)?) {
     val t = entry.txn
     val color: Color = when (t?.type) {
         TxnType.DEBIT -> debitColor()
@@ -340,7 +373,7 @@ private fun EntryRow(entry: Entry, open: Boolean, onClick: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        listOfNotNull(timeOf(entry.sms.date), t.account, entry.senderKey).joinToString(" · "),
+                        listOfNotNull(timeOf(entry.sms.date), cardName, entry.senderKey).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -383,6 +416,11 @@ private fun EntryRow(entry: Entry, open: Boolean, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 48.dp),
             )
+        }
+        if (open && onCard != null) {
+            TextButton(onClick = onCard, modifier = Modifier.padding(start = 40.dp)) {
+                Text("Move, name or merge ${cardName ?: "this card"}")
+            }
         }
     }
 }

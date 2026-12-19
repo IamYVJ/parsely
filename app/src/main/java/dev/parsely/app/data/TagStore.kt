@@ -44,9 +44,34 @@ class TagStore(context: Context) {
         saveTags(tags().filterValues { it != id })
     }
 
-    /** Replaces every tag of [senderKey]; see [Tags.withSender]. */
-    fun setSenderTags(senderKey: String, whole: String?, accounts: Map<String, String>) {
-        saveTags(Tags.withSender(tags(), senderKey, whole, accounts))
+    /** Card key ("HDFCBK|XX1234") to the name the user gave it. */
+    fun cardNames(): Map<String, String> = map(KEY_NAMES)
+
+    /** Card key of a merged card to the account it was merged into. */
+    fun aliases(): Map<String, String> = map(KEY_ALIASES)
+
+    /** Card keys listed the last time their sender's tags were saved. */
+    fun knownCards(): Set<String> {
+        val arr = JSONArray(prefs.getString(KEY_KNOWN, "[]"))
+        return (0 until arr.length()).map { arr.getString(it) }.toSet()
+    }
+
+    /** Saves everything the tag dialog changed for [senderKey]; [listed] are the cards it showed. */
+    fun saveSender(senderKey: String, edit: SenderEdit, listed: Collection<String>) {
+        saveTags(Tags.withSender(tags(), senderKey, edit.whole, edit.perAccount))
+        putMap(KEY_NAMES, Cards.withSender(cardNames(), senderKey, edit.names))
+        putMap(KEY_ALIASES, Cards.withSender(aliases(), senderKey, edit.aliases))
+        val known = knownCards() + listed.map { Tags.accountKey(senderKey, it) }
+        prefs.edit().putString(KEY_KNOWN, JSONArray(known.sorted()).toString()).apply()
+    }
+
+    private fun map(key: String): Map<String, String> {
+        val o = JSONObject(prefs.getString(key, "{}") ?: "{}")
+        return o.keys().asSequence().associateWith { o.getString(it) }
+    }
+
+    private fun putMap(key: String, map: Map<String, String>) {
+        prefs.edit().putString(key, JSONObject(map).toString()).apply()
     }
 
     private fun saveCategories(list: List<Category>) {
@@ -62,5 +87,8 @@ class TagStore(context: Context) {
     private companion object {
         const val KEY_CATEGORIES = "categories"
         const val KEY_TAGS = "tags"
+        const val KEY_NAMES = "card_names"
+        const val KEY_ALIASES = "card_aliases"
+        const val KEY_KNOWN = "known_cards"
     }
 }
