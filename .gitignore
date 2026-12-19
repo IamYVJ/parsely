@@ -6,3 +6,7 @@ local.properties
 .DS_Store
 captures/
 .kotlin/
+# Private SMS exports and reports must never be committed
+parsely-private/
+sms-raw.tsv
+sms-report.md
