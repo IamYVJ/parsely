@@ -36,37 +36,72 @@ object TransactionParser {
         """(?i)\b(otp|one[- ]time password|verification code|passcode|""" +
             """will be (?:debited|credited|charged|deducted)|""" +
             """(?:minimum|total) (?:amount )?due|is due|due (?:date|on|by)|statement (?:is|has been) generated|""" +
-            """pre-?approved|apply now|congratulations|loan of upto|""" +
+            """pre-?approved|apply now|loan of upto|""" +
             """request(?:ed)? (?:money|payment)|has requested|collect request|""" +
             """declined|failed|unsuccessful|not been processed)\b""",
     )
 
+    // "Congratulations!" is usually an offer, but banks also use it for cashback that has landed.
+    private val promoRx = Regex("""(?i)\bcongratulations\b""")
+    private val landedRx = Regex("""(?i)\b(?:has been|is|was) credited\b|\bcredited to your\b""")
+
     private val debitWords = listOf(
-        "debited", "debit of", "spent", "withdrawn", "withdrawal", "purchase", "paid", "sent",
-        "used for", "used at", "charged", "deducted", "txn of", "transaction of", "dr.", "dr ",
+        "debited", "debit of", "debit inr", "debit rs", "spent", "withdrawn", "withdrawal", "purchase",
+        "paid", "sent", "used for", "used at", "charged", "deducted", "txn of", "transaction of",
         "payment of", "transferred", "thank you for using", "used on",
     )
+
+    // "Money Transfer:" heads both sent and received alerts, so it only decides the
+    // type when nothing else in the message does.
+    private val moneyTransferRx = Regex("""(?i)\bmoney transfer\b""")
     private val creditWords = listOf(
-        "credited", "credit of", "received", "deposited", "refund", "reversed", "reversal",
-        "cashback", "cr.", "cr ",
+        "credited", "credit of", "received", "deposited", "refund", "reversed", "reversal", "cashback",
+    )
+
+    // "Dr"/"Cr" only count right next to an amount ("Rs 500 Dr", "Cr. INR 500"), so a
+    // doctor's name ("Dr Iyer") or a running-balance "CR" isn't read as a transaction.
+    private val drCrRx = Regex("""(?i)(?:$CUR\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(dr|cr)\b|\b(dr|cr)\.?\s*$CUR\s*[0-9])""")
+
+    // A payment that clears a credit card bill is money coming in to the card.
+    private val cardPaymentRx = Regex(
+        """(?i)\bcredit card\b.*\bpayment\b.*\b(?:received|processed|successful(?:ly)?)\b|""" +
+            """\bpayment\b.*\b(?:received|processed)\b.*\bcredit card\b|""" +
+            """\bthank you for (?:your |the )?payment\b.*\bcredit card\b|""" +
+            """\bpayment of\b.*\btowards your\b.*\bcredit card\b""",
     )
 
     // Words that end a merchant/payee name.
     private const val STOP =
-        """(?=\s+(?:on|dated|ref|refno|reference|txn|using|via|avl|avbl|bal|upi|imps|neft|rtgs|for|by|with|is|has|was|thru|through|from|to|at|if|not|call|info|in|card|a/c)\b|[.,;:(]\s|[.,;:]?$|\s*\(|\s+\d{1,2}[-/ ])"""
+        """(?=\s+(?:on|dated|ref|refno|reference|txn|using|via|avl|avbl|bal|upi|imps|neft|rtgs|for|by|with|is|has|was|thru|through|from|to|at|if|not|call|info|in|card|a/c)\b|[.,;:(]\s|[.,;:]?$|\s*\(|\s+\d{1,2}[-/]\d)"""
     private const val NAME = """([A-Za-z0-9][A-Za-z0-9&'@._*\-/ ]{1,60}?)"""
+    private const val TITLE = """(?:(?:mr|mrs|ms|miss|dr|shri|smt)\.?\s+)?"""
 
-    private val atRx = Regex("""(?i)\bat\s+$NAME$STOP""")
-    private val toRx = Regex("""(?i)\b(?:to|towards|for)\s+(?:vpa\s+|merchant\s+)?$NAME$STOP""")
-    private val fromRx = Regex("""(?i)\b(?:from|by)\s+(?:vpa\s+)?$NAME$STOP""")
-    private val infoRx = Regex("""(?i)\binfo[:\s]+$NAME$STOP""")
+    private val atRx = Regex("""(?i)\bat\s+$TITLE$NAME$STOP""")
+    private val toRx = Regex("""(?i)\b(?:to|towards|for)\s+(?:vpa\s+|merchant\s+)?$TITLE$NAME$STOP""")
+    private val fromRx = Regex("""(?i)\b(?:from|by)(?::\s*|\s+)(?:vpa\s+)?$TITLE$NAME$STOP""")
+    private val infoRx = Regex("""(?i)\binfo\s*[-:]?\s*$NAME$STOP""")
     private val semiNameRx = Regex("""(?i);\s*$NAME\s+credited""")
+
+    // ICICI: "spent using ICICI Bank Card XX1234 on 05-Dec-26 on SWIGGY."
+    private val onDateOnRx = Regex("""(?i)\bon\s+\d{1,2}[-/ ][A-Za-z0-9]{2,3}[-/ ]\d{2,4}\s+on\s+$NAME$STOP""")
+
+    // Axis: "Spent INR 500 Axis Bank Card no. XX1234 05-12-26 14:22:01 SWIGGY Avl Limit: ..."
+    private val afterTimeRx = Regex("""(?i)\b\d{1,2}:\d{2}(?::\d{2})?\s+(?:ist\s+)?$NAME$STOP""")
+
+    // "UPI/P2A/434512345678/RAHUL KUMAR", "NEFT-HDFCN1234-ACME LTD": keep the name part.
+    private val codeSegments = setOf(
+        "upi", "p2a", "p2m", "neft", "imps", "rtgs", "mb", "ib", "ach", "nach", "pos", "ecom", "atm",
+        "cr", "dr", "mmt", "inft", "bil", "onl", "int", "ft",
+    )
 
     private val notAName = Regex(
         """(?i)^(your|you|the|a/?c|ac|acct|account|card|credit card|debit card|bank|beneficiary|""" +
-            """[x*]+\d+|\d+|upi|imps|neft|rtgs|pos|internet banking|net ?banking|mobile ?banking|""" +
-            """rs\.?|inr|₹|amount|avl|available|txn|transaction|ref|date|on|time)\b""",
+            """[x*]+\d+(?![\w@.])|\d+(?![\w@.])|\d[\d,]*\.\d+|upi|imps|neft|rtgs|pos|internet banking|net ?banking|mobile ?banking|""" +
+            """rs\.?|inr|₹|amount|avl|available|txn|transaction|ref|date|on|time|ist|help)\b""",
     )
+
+    // "debited to HDFC Bank A/C ..." names the user's own bank, not a payee.
+    private val ownBankRx = Regex("""(?i)\bbank$""")
 
     private val accountRx = Regex(
         """(?i)(?:a/c|acct|account|ac|card)(?:\s*(?:no\.?|number|ending(?:\s+with|\s+in)?))?\W{0,4}([x*.]{1,12}\s?)?(\d{3,6})\b""",
@@ -76,13 +111,23 @@ object TransactionParser {
     fun parse(body: String): Transaction? {
         val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
         if (ignoreRx.containsMatchIn(text)) return null
+        if (promoRx.containsMatchIn(text) && !landedRx.containsMatchIn(text)) return null
 
         val lower = text.lowercase()
-        val debitAt = firstIndex(lower, debitWords)
-        val creditAt = firstIndex(lower, creditWords)
+        var debitAt = firstIndex(lower, debitWords)
+        var creditAt = firstIndex(lower, creditWords)
+        for (m in drCrRx.findAll(text)) {
+            val word = (m.groups[1] ?: m.groups[2])!!.value.lowercase()
+            val at = m.range.first
+            if (word == "dr" && (debitAt < 0 || at < debitAt)) debitAt = at
+            if (word == "cr" && (creditAt < 0 || at < creditAt)) creditAt = at
+        }
+        if (debitAt < 0 && creditAt < 0) moneyTransferRx.find(text)?.let { debitAt = it.range.first }
         if (debitAt < 0 && creditAt < 0) return null
 
+        val cardPayment = cardPaymentRx.containsMatchIn(text)
         val type = when {
+            cardPayment -> TxnType.CREDIT
             creditAt < 0 -> TxnType.DEBIT
             debitAt < 0 -> TxnType.CREDIT
             // "payment of Rs X received" on a card is money coming in
@@ -100,7 +145,8 @@ object TransactionParser {
             type = type,
             amount = txnAmount.value,
             currency = txnAmount.currency,
-            counterparty = counterparty(text, type),
+            // A card bill payment has no merchant; any "for ..." in it is boilerplate.
+            counterparty = if (cardPayment) null else counterparty(text, type),
             account = account(text),
             balance = balance,
         )
@@ -138,8 +184,8 @@ object TransactionParser {
 
     private fun counterparty(text: String, type: TxnType): String? {
         val order = when (type) {
-            TxnType.DEBIT -> listOf(atRx, semiNameRx, toRx, infoRx)
-            TxnType.CREDIT -> listOf(fromRx, infoRx, atRx, semiNameRx)
+            TxnType.DEBIT -> listOf(atRx, onDateOnRx, semiNameRx, toRx, infoRx, afterTimeRx)
+            TxnType.CREDIT -> listOf(fromRx, infoRx, atRx, semiNameRx, afterTimeRx)
         }
         for (rx in order) {
             for (m in rx.findAll(text)) {
@@ -151,11 +197,24 @@ object TransactionParser {
     }
 
     private fun clean(raw: String): String? {
-        val s = raw.trim().trim('.', ',', '-', '*', ' ')
+        val s = stripCodes(raw.trim()).trim().trim('.', ',', '-', '*', ' ')
         if (s.length < 2) return null
         if (notAName.containsMatchIn(s)) return null
+        if (ownBankRx.containsMatchIn(s)) return null
         if (s.all { it.isDigit() || it == ' ' || it == '/' || it == '-' }) return null
         return s.take(40)
+    }
+
+    /**
+     * For narrations like "UPI/P2A/434512345678/RAHUL KUMAR" or "NEFT-HDFCN1234-ACME LTD",
+     * returns the last part that reads like a name. Other text is returned as is.
+     */
+    private fun stripCodes(s: String): String {
+        val parts = s.split('/', '-').map { it.trim() }
+        if (parts.size < 2 || parts.first().lowercase() !in codeSegments) return s
+        return parts.lastOrNull { p ->
+            p.count { it.isLetter() } >= 2 && p.lowercase() !in codeSegments && !p.any { it.isDigit() }
+        } ?: ""
     }
 
     private fun account(text: String): String? {

@@ -79,6 +79,120 @@ class TransactionParserTest {
         assertEquals("FLIPKART", t.counterparty)
     }
 
+    // Formats below were found by running the parser over real (masked) bank SMS.
+    // All values here are made up.
+
+    @Test fun axisDebitUpiPath() {
+        val t = p("Debit INR 1500.00 Axis Bank A/c XX4455 12-12-26 10:15:30 UPI/P2A/434512345678/Asha Verma Not you? SMS BLOCKUPI Cust ID to 919951860002")!!
+        assertEquals(TxnType.DEBIT, t.type)
+        assertEquals(1500.0, t.amount, 0.001)
+        assertEquals("Asha Verma", t.counterparty)
+        assertEquals("XX4455", t.account)
+    }
+
+    @Test fun axisSpentMerchantAfterTime() {
+        val t = p("Spent INR 450 Axis Bank Card no. XX5678 12-12-26 20:01:02 IST BLUE TOKAI Avl Limit: INR 154000.50 Not you? SMS BLOCK 5678 to 919951860002")!!
+        assertEquals(TxnType.DEBIT, t.type)
+        assertEquals(450.0, t.amount, 0.001)
+        assertEquals("BLUE TOKAI", t.counterparty)
+        assertEquals(154000.50, t.balance!!, 0.001)
+    }
+
+    @Test fun axisSpentCardFirst() {
+        val t = p("Spent Card no. XX5678 INR 89.50 12-12-26 08:30:00 Zepto Avl Lmt INR 154000.50 SMS BLOCK 5678 to 919951860002, if not you - Axis Bank")!!
+        assertEquals(89.50, t.amount, 0.001)
+        assertEquals("Zepto", t.counterparty)
+        assertEquals("XX5678", t.account)
+    }
+
+    @Test fun iciciSpentOnDateOnMerchant() {
+        val t = p("INR 640.00 spent using ICICI Bank Card XX2211 on 05-Sep-26 on SWIGGY LIMITED. Avl Limit: INR 2,10,000.00. If not you, call 1800 2662/SMS BLOCK 2211 to 9215676766.")!!
+        assertEquals(TxnType.DEBIT, t.type)
+        assertEquals("SWIGGY LIMITED", t.counterparty)
+        assertEquals(210000.0, t.balance!!, 0.001)
+    }
+
+    @Test fun bobCreditFromColon() {
+        val t = p("Rs.250 Credited to A/c ...6789 from:NITIN RAO. Total Bal:Rs.10500.00CR. Avlbl Amt:Rs.10500.00(12-12-2026 09:00:00) - Bank of Baroda")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertEquals(250.0, t.amount, 0.001)
+        assertEquals("NITIN RAO", t.counterparty)
+        assertEquals("XX6789", t.account)
+    }
+
+    @Test fun axisCreditInfoNeft() {
+        val t = p("INR 75000.00 credited to A/c no. XX4455 on 01-12-26 at 10:00:00 IST. Info - NEFT-CITIN26123456-GLOBEX CORP. Chk Bal https://example.in/x - Axis Bank")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertEquals("GLOBEX CORP", t.counterparty)
+    }
+
+    @Test fun phoneNumberVpaIsAName() {
+        val t = p("Credit Alert! Rs.900.00 credited to HDFC Bank A/c XX7788 on 10-12-26 from VPA 9800011122@ybl (UPI 434500001111)")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertEquals("9800011122@ybl", t.counterparty)
+    }
+
+    @Test fun hdfcMoneyTransfer() {
+        val t = p("Money Transfer:Rs 2500.00 from HDFC Bank A/c **7788 on 10-12-26 to Kiran Das UPI: 434500002222 Not you? Call 18002586161")!!
+        assertEquals(TxnType.DEBIT, t.type)
+        assertEquals(2500.0, t.amount, 0.001)
+        assertEquals("Kiran Das", t.counterparty)
+        assertEquals("XX7788", t.account)
+    }
+
+    @Test fun moneyTransferReceivedIsCredit() {
+        val t = p("Money Transfer: Rs. 1500 money credited on 10.12.26 by Kiran Das. Check here: https://example.in/x")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertEquals("Kiran Das", t.counterparty)
+    }
+
+    @Test fun titleBeforeNameIsSkipped() {
+        val t = p("Sent Rs.300.00 From HDFC Bank A/C *7788 To Mr. Vikram Shah . On 10/12/26 Ref 434500003333 Not You? Call 18002586161")!!
+        assertEquals("Vikram Shah", t.counterparty)
+    }
+
+    @Test fun ownBankIsNotAPayee() {
+        val t = p("INR 1200.00 debited to HDFC Bank A/C No XXXXXXXX7788 towards Bright Future School / 9800011122 with UMRN HDFC0000000000001111")!!
+        assertEquals(TxnType.DEBIT, t.type)
+        assertEquals("Bright Future School / 9800011122", t.counterparty)
+    }
+
+    @Test fun merchantWithNumberInName() {
+        val t = p("Spent Rs.180 On HDFC Bank Card 7788 At Cafe 24 Seven On 2026-12-10:18:20:11.Not You? To Block+Reissue Call 18002586161")!!
+        assertEquals("Cafe 24 Seven", t.counterparty)
+    }
+
+    @Test fun cardBillPaymentIsCredit() {
+        val t = p("Dear Customer, thank you for your Payment of INR 5,000.00 towards your IndusInd Bank Credit Card on 10/12/2026 - IndusInd Bank")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertNull(t.counterparty)
+        val h = p("HSBC Credit Card payment of INR 12,000.00 processed successfully on 10-DEC-2026 for card ending with 1234. Thank you. For help, call 18002673456.")!!
+        assertEquals(TxnType.CREDIT, h.type)
+        assertNull(h.counterparty)
+    }
+
+    @Test fun cashbackWithCongratulationsIsCredit() {
+        val t = p("Congratulations! Cashback of INR 150 has been credited to your Axis Bank Credit Card XX5678 towards your recent spends - Axis Bank")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertEquals(150.0, t.amount, 0.001)
+    }
+
+    @Test fun doctorIsNotADebit() {
+        assertNull(p("Dear Asha, your appointment with Dr Mehta is confirmed for 12 Dec. Please pay Rs 800 at the counter."))
+    }
+
+    @Test fun drCrNextToAmountStillCount() {
+        assertEquals(TxnType.DEBIT, p("A/c XX1234: INR 500.00 Dr on 10-12-26 for ATM WDL. Bal INR 1,000.00")!!.type)
+        assertEquals(TxnType.CREDIT, p("A/c XX1234: INR 500.00 Cr on 10-12-26 by NEFT. Bal INR 1,500.00")!!.type)
+    }
+
+    @Test fun sipUnitsAreNotAPayee() {
+        val t = p("Your SIP Purchase in Folio 12345678/90 under Sample Flexi Cap Fund-Direct for Rs. 500.00 has been processed at the NAV of 101.25 for 4.938 units on 05-Dec-2026.")!!
+        assertEquals(TxnType.DEBIT, t.type)
+        assertEquals(500.0, t.amount, 0.001)
+        assertEquals(null, t.counterparty?.takeIf { it.first().isDigit() })
+    }
+
     @Test fun otpIgnored() {
         assertNull(p("123456 is your OTP for a transaction of INR 1,250.50 at AMAZON on HSBC card ending 1234. Do not share."))
     }

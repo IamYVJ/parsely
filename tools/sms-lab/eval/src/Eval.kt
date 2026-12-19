@@ -1,0 +1,171 @@
+package dev.parsely.eval
+
+import dev.parsely.app.parse.SenderKey
+import dev.parsely.app.parse.Transaction
+import dev.parsely.app.parse.TransactionParser
+import java.io.File
+
+/**
+ * Runs the app's real parser over the exported SMS and writes a masked report.
+ *
+ * The parser sees the original text, so results match the app. Everything written
+ * to the report is masked (see [Mask]). The console only shows counts.
+ *
+ * Usage: gradlew -p tools/sms-lab/eval run --args="<private folder>"
+ */
+
+private const val RAW_NAME = "sms-raw.tsv"
+private const val REPORT_NAME = "sms-report.md"
+private const val MAX_PER_SECTION = 150
+
+private val phoneRx = Regex("""^\+?[0-9][0-9 ()\-]{5,}$""")
+private val moneyRx = Regex(
+    """(?i)(?:INR|Rs\.?|₹|USD|US\$|\$|EUR|€|GBP|£|AED|SGD)\s*[0-9]|[0-9]\s*(?:INR|Rs\.?)(?![A-Za-z])""",
+)
+private val numberRx = Regex("""[0-9][0-9,]*(?:\.[0-9]{1,2})?""")
+
+private enum class Outcome(val title: String, val about: String) {
+    MISSED(
+        "Missed: mentions money but no transaction found",
+        "Some of these are real transactions the parser skipped. Others are offers, reminders or OTPs that are right to skip.",
+    ),
+    GAPS(
+        "Detected, but a field is missing",
+        "Detected as a transaction, but no counterparty (place/payee) or no account was found.",
+    ),
+    OK(
+        "Detected with all main fields",
+        "Check that debit/credit and the amount position look right.",
+    ),
+    ERROR("Parser crashed", "The parser threw an exception on these."),
+}
+
+private class Group(val outcome: Outcome, val sender: String, val example: String) {
+    var count = 0
+    val types = sortedMapOf<String, Int>()
+    val notes = sortedMapOf<String, Int>()
+    var counterpartyExample: String? = null
+
+    fun note(s: String) { notes[s] = (notes[s] ?: 0) + 1 }
+}
+
+fun main(args: Array<String>) {
+    val dir = File(args.firstOrNull() ?: (System.getProperty("user.home") + "/parsely-private"))
+    val input = File(dir, RAW_NAME)
+    if (!input.isFile) {
+        System.err.println("error: $input not found. Run export_sms.py first.")
+        kotlin.system.exitProcess(1)
+    }
+
+    val groups = LinkedHashMap<String, Group>()
+    val counts = sortedMapOf<String, Int>()
+    fun count(k: String) { counts[k] = (counts[k] ?: 0) + 1 }
+
+    input.forEachLine(Charsets.UTF_8) { line ->
+        val cols = line.split('\t', limit = 3)
+        if (cols.size < 3) { count("unreadable lines"); return@forEachLine }
+        val address = unescape(cols[0])
+        val body = unescape(cols[2])
+        if (phoneRx.matches(address.trim())) { count("skipped (phone sender)"); return@forEachLine }
+        count("messages")
+
+        val sender = SenderKey.of(address)
+        var error: String? = null
+        val txn: Transaction? = try {
+            TransactionParser.parse(body)
+        } catch (e: Exception) {
+            error = e.javaClass.simpleName // never the message: it can quote the SMS
+            null
+        }
+
+        val outcome = when {
+            error != null -> Outcome.ERROR
+            txn == null && moneyRx.containsMatchIn(body) -> Outcome.MISSED
+            txn == null -> { count("no money mentioned (not shown)"); return@forEachLine }
+            txn.counterparty == null || txn.account == null -> Outcome.GAPS
+            else -> Outcome.OK
+        }
+        count(outcome.name.lowercase())
+
+        val masked = Mask.text(body.replace(Regex("""\s+"""), " ").trim(), listOfNotNull(txn?.counterparty))
+        val key = "${outcome.name}|$sender|${Mask.template(masked)}"
+        val g = groups.getOrPut(key) { Group(outcome, sender, masked) }
+        g.count++
+        if (error != null) g.note("exception: $error")
+        if (txn != null) {
+            g.types[txn.type.name] = (g.types[txn.type.name] ?: 0) + 1
+            g.note("amount: " + position(body, txn.amount))
+            g.note("balance: " + (txn.balance?.let { position(body, it) } ?: "none"))
+            g.note("account: " + if (txn.account != null) "found" else "none")
+            if (txn.counterparty == null) g.note("counterparty: none")
+            else if (g.counterpartyExample == null) g.counterpartyExample = Mask.all(txn.counterparty!!)
+        }
+    }
+
+    val report = File(dir, REPORT_NAME)
+    report.writeText(render(counts, groups.values), Charsets.UTF_8)
+
+    counts.forEach { (k, v) -> println("$k: $v") }
+    println("report: $report")
+}
+
+/** Which number in the message the parser picked, e.g. "number 1 of 4". */
+private fun position(body: String, value: Double): String {
+    val nums = numberRx.findAll(body).mapNotNull { it.value.replace(",", "").toDoubleOrNull() }.toList()
+    val i = nums.indexOfFirst { kotlin.math.abs(it - value) < 0.001 }
+    return if (i < 0) "not matched" else "number ${i + 1} of ${nums.size}"
+}
+
+private fun render(counts: Map<String, Int>, groups: Collection<Group>): String = buildString {
+    appendLine("# Parsely parser report (masked)")
+    appendLine()
+    appendLine("Digits are replaced with 9 and words outside a banking allowlist with X's.")
+    appendLine("Messages that differ only in masked values are grouped.")
+    appendLine()
+    counts.forEach { (k, v) -> appendLine("- $k: $v") }
+
+    for (outcome in Outcome.entries) {
+        val list = groups.filter { it.outcome == outcome }.sortedByDescending { it.count }
+        if (list.isEmpty()) continue
+        appendLine()
+        appendLine("## ${outcome.title} (${list.sumOf { it.count }} messages, ${list.size} patterns)")
+        appendLine()
+        appendLine(outcome.about)
+        for (g in list.take(MAX_PER_SECTION)) {
+            appendLine()
+            val types = if (g.types.isEmpty()) "" else " · " + g.types.entries.joinToString(", ") { "${it.key} ${it.value}" }
+            // Non-bank sender IDs (clinics, apps, shops) are masked too; bank IDs are on the allowlist.
+            appendLine("### ${g.count}× ${Mask.text(g.sender)}$types")
+            appendLine("```text")
+            appendLine(g.example.replace("```", "'''"))
+            appendLine("```")
+            g.counterpartyExample?.let { appendLine("- counterparty (masked): `${it.replace("`", "'")}`") }
+            g.notes.forEach { (n, c) -> appendLine("- $n ($c)") }
+        }
+        if (list.size > MAX_PER_SECTION) {
+            appendLine()
+            appendLine("_${list.size - MAX_PER_SECTION} more patterns not shown._")
+        }
+    }
+}
+
+private fun unescape(s: String): String {
+    val out = StringBuilder(s.length)
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        if (c == '\\' && i + 1 < s.length) {
+            when (s[i + 1]) {
+                'n' -> out.append('\n')
+                't' -> out.append('\t')
+                'r' -> out.append('\r')
+                '\\' -> out.append('\\')
+                else -> { out.append(c); out.append(s[i + 1]) }
+            }
+            i += 2
+        } else {
+            out.append(c); i++
+        }
+    }
+    return out.toString()
+}
