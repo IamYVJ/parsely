@@ -147,7 +147,7 @@ object TransactionParser {
             currency = txnAmount.currency,
             // A card bill payment has no merchant; any "for ..." in it is boilerplate.
             counterparty = if (cardPayment) null else counterparty(text, type),
-            account = account(text),
+            account = accountOf(text),
             balance = balance,
         )
     }
@@ -217,7 +217,9 @@ object TransactionParser {
         } ?: ""
     }
 
-    private fun account(text: String): String? {
+    /** The masked account or card a message is about, e.g. "XX1234", for any message. */
+    fun accountOf(body: String): String? {
+        val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ")
         accountRx.find(text)?.let { return "XX" + it.groupValues[2].takeLast(4) }
         endingRx.find(text)?.let { return "XX" + it.groupValues[1].takeLast(4) }
         return null

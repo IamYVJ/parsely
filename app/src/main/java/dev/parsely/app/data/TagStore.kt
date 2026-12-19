@@ -8,7 +8,8 @@ import java.util.UUID
 data class Category(val id: String, val name: String)
 
 /**
- * Keeps the user's categories and which sender belongs to which category.
+ * Keeps the user's categories and which sender, or which card or account of a sender,
+ * belongs to which category.
  * Stored on the device only.
  */
 class TagStore(context: Context) {
@@ -22,7 +23,7 @@ class TagStore(context: Context) {
         }
     }
 
-    /** Sender key to category id. */
+    /** Tag key (a sender key, or sender and account; see [Tags]) to category id. */
     fun tags(): Map<String, String> {
         val o = JSONObject(prefs.getString(KEY_TAGS, "{}") ?: "{}")
         return o.keys().asSequence().associateWith { o.getString(it) }
@@ -43,10 +44,9 @@ class TagStore(context: Context) {
         saveTags(tags().filterValues { it != id })
     }
 
-    fun setTag(senderKey: String, categoryId: String?) {
-        val t = tags().toMutableMap()
-        if (categoryId == null) t.remove(senderKey) else t[senderKey] = categoryId
-        saveTags(t)
+    /** Replaces every tag of [senderKey]; see [Tags.withSender]. */
+    fun setSenderTags(senderKey: String, whole: String?, accounts: Map<String, String>) {
+        saveTags(Tags.withSender(tags(), senderKey, whole, accounts))
     }
 
     private fun saveCategories(list: List<Category>) {

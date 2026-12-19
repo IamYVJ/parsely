@@ -88,7 +88,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
             Screen.Senders -> SendersScreen(
                 state = state,
                 onBack = ::pop,
-                onSetTag = vm::setTag,
+                onSetTags = vm::setSenderTags,
                 onAddCategory = vm::addCategory,
             )
             is Screen.CategoryDetail -> {

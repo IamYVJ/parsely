@@ -117,7 +117,7 @@ private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit
     val entries = remember(state.entries, state.tags, category.id) { state.entriesFor(category.id) }
     val month = YearMonth.now()
     val totals = remember(entries) { entries.filter { yearMonth(it.sms.date) == month }.totals() }
-    val senders = state.tags.count { it.value == category.id }
+    val senders = remember(state.senders, state.tags, category.id) { state.sendersFor(category.id).size }
     val last = entries.firstOrNull { it.txn != null }
 
     Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {

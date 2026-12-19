@@ -19,8 +19,14 @@ Website: https://iamyvj.github.io/parsely/
 
 - **Tag senders**: pick a sender and put it in an existing category or a new one. Bank headers such as
   `AD-HSBCIN` and `VM-HSBCIN-S` count as one sender (`HSBCIN`), and phone numbers match with or without `+91`.
+- **Several cards from one sender**: when a sender's messages name more than one card or account (for example
+  `HDFCBK` for both a savings account `XX1234` and a credit card `XX5678`), its tag dialog offers
+  *Together* (the whole sender in one category) or *Split by card* (each card or account in its own category,
+  with *Everything else* for other cards and messages that name none).
 - **Category**: credits and debits grouped by day, with Spent and Received for the month. Switch to
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
+  When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,
+  or pick one card to see only its transactions.
 - OTPs, offers, bill reminders and declined transactions are left out of the transaction list.
 
 ## Build

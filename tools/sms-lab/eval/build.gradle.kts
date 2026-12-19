@@ -4,13 +4,21 @@ plugins {
 }
 
 kotlin {
-    sourceSets["main"].kotlin.srcDirs(
-        "src",
-        // The app's parser, compiled as is. It uses no Android APIs.
-        "../../../app/src/main/java/dev/parsely/app/parse",
+    sourceSets["main"].kotlin.apply {
+        srcDirs(
+            "src",
+            // The app's parser and tagging rules, compiled as is. They use no Android APIs.
+            "../../../app/src/main/java/dev/parsely/app/parse",
+            "../../../app/src/main/java/dev/parsely/app/data",
+        )
+        // The rest of data/ is Android storage.
+        exclude("**/TagStore.kt", "**/SmsRepository.kt")
+    }
+    // The app's plain Kotlin tests, so they can run here without the Android SDK.
+    sourceSets["test"].kotlin.srcDirs(
+        "../../../app/src/test/java/dev/parsely/app/parse",
+        "../../../app/src/test/java/dev/parsely/app/data",
     )
-    // The app's parser tests, so they can run here without the Android SDK.
-    sourceSets["test"].kotlin.srcDirs("../../../app/src/test/java/dev/parsely/app/parse")
 }
 
 dependencies {
