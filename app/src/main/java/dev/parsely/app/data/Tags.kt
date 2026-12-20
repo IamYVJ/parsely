@@ -45,8 +45,9 @@ object Tags {
         val prefix = "$senderKey$SEP"
         val out = tags.filterKeys { it != senderKey && !it.startsWith(prefix) }.toMutableMap()
         if (whole != null) out[senderKey] = whole
-        // An account tag that matches the sender tag adds nothing.
-        accounts.forEach { (acct, id) -> if (id != whole) out[accountKey(senderKey, acct)] = id }
+        // Kept even when it matches the sender tag: the user picked it for that card,
+        // and it should stay put if "Everything else" changes later.
+        accounts.forEach { (acct, id) -> out[accountKey(senderKey, acct)] = id }
         return out
     }
 }

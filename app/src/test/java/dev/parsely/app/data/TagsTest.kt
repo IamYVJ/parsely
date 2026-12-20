@@ -45,9 +45,13 @@ class TagsTest {
         assertEquals(legacy, together)
     }
 
-    @Test fun accountTagSameAsSenderTagIsDropped() {
+    @Test fun accountTagSameAsSenderTagIsKept() {
         val tags = Tags.withSender(emptyMap(), "HDFCBK", "hdfc", mapOf("XX1234" to "hdfc"))
-        assertEquals(mapOf("HDFCBK" to "hdfc"), tags)
+        assertEquals(mapOf("HDFCBK" to "hdfc", "HDFCBK|XX1234" to "hdfc"), tags)
+        // So the sender still reads as split, and the card keeps its category when the rest moves.
+        assertTrue(Tags.isSplit(tags, "HDFCBK"))
+        val moved = Tags.withSender(tags, "HDFCBK", "other", Tags.accountTags(tags, "HDFCBK"))
+        assertEquals("hdfc", Tags.categoryOf(moved, "HDFCBK", "XX1234"))
     }
 
     @Test fun otherSendersWithSharedPrefixAreKept() {
