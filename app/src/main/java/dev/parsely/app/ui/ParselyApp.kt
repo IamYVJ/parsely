@@ -52,7 +52,7 @@ sealed interface Screen {
 }
 
 @Composable
-fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) {
+fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), lock: LockControl = LockControl()) {
     var granted by remember { mutableStateOf(hasSmsPermission()) }
     var asked by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -95,6 +95,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onSearch = { push(Screen.Search) },
                 onLabels = { push(Screen.Labels) },
                 onSubscriptions = { push(Screen.Subscriptions) },
+                lock = lock,
             )
             Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop)
             Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions)

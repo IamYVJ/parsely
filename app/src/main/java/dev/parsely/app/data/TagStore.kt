@@ -45,6 +45,13 @@ class TagStore(context: Context) {
     }
 
     /** Category id to its monthly spending limit. */
+    /** Whether opening the app asks for the fingerprint or screen lock; off unless the user turns it on. */
+    fun appLock(): Boolean = prefs.getBoolean(KEY_APP_LOCK, false)
+
+    fun setAppLock(on: Boolean) {
+        prefs.edit().putBoolean(KEY_APP_LOCK, on).apply()
+    }
+
     fun budgets(): Map<String, Double> {
         val o = JSONObject(prefs.getString(KEY_BUDGETS, "{}") ?: "{}")
         return o.keys().asSequence().associateWith { o.getDouble(it) }
@@ -155,6 +162,7 @@ class TagStore(context: Context) {
         const val KEY_KNOWN = "known_cards"
         const val KEY_COMBINED = "combined"
         const val KEY_BUDGETS = "budgets"
+        const val KEY_APP_LOCK = "app_lock"
         const val KEY_LABELS = "labels"
         const val KEY_MERCHANT_LABELS = "merchant_labels"
     }

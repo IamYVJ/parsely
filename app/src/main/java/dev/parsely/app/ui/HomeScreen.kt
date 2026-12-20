@@ -27,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -66,6 +67,7 @@ fun HomeScreen(
     onSearch: () -> Unit,
     onLabels: () -> Unit,
     onSubscriptions: () -> Unit,
+    lock: LockControl = LockControl(),
 ) {
     var menu by remember { mutableStateOf(false) }
     val bills = remember(state.entries, state.tags, state.categories) { state.cardBills(LocalDate.now()) }
@@ -79,13 +81,19 @@ fun HomeScreen(
                         IconButton(onClick = onSearch) { Icon(Icons.Default.Search, contentDescription = "Search") }
                     }
                     IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
-                    if (state.categories.isNotEmpty()) {
-                        Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (state.categories.isNotEmpty()) {
                                 DropdownMenuItem(text = { Text("Spending by label") }, onClick = { menu = false; onLabels() })
                                 DropdownMenuItem(text = { Text("Subscriptions") }, onClick = { menu = false; onSubscriptions() })
                             }
+                            DropdownMenuItem(
+                                text = { Text(if (lock.available || lock.enabled) "Lock with fingerprint or PIN" else "App lock needs a screen lock") },
+                                enabled = lock.available || lock.enabled,
+                                trailingIcon = { Checkbox(checked = lock.enabled, onCheckedChange = null) },
+                                onClick = { menu = false; lock.onToggle() },
+                            )
                         }
                     }
                 },

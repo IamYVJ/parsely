@@ -4,8 +4,9 @@ An Android app that reads your SMS and sorts bank and card messages into categor
 Tag a sender (for example `HSBCIN`) as **HSBC Credit Card**, and that category shows only its
 transactions: credit or debit, amount, merchant or place, account, and time, with monthly totals.
 
-Everything stays on the phone. The app only asks for `READ_SMS` and has no internet permission. The only way data
-leaves is a CSV export that you share yourself.
+Everything stays on the phone. The only permission the app asks you for is `READ_SMS`, and it has no internet
+permission. It also lists `USE_BIOMETRIC` and `USE_FINGERPRINT`, which Android grants without asking, for the
+optional app lock. The only way data leaves is a CSV export that you share yourself.
 
 ## Install
 
@@ -75,6 +76,10 @@ Website: https://iamyvj.github.io/parsely/
   time, type, amount, currency, merchant, card, sender, category, label and a note for transfers and refunds.
   Cells that a spreadsheet would run as a formula are written as text. The file is kept in the app's cache, and
   each export replaces the last.
+- **App lock**: *Lock with fingerprint or PIN* in Home's menu makes the app ask for your fingerprint, face or
+  screen lock when it opens, and again after it has been in the background for 30 seconds. It is off by default,
+  and turning it on or off asks for the same sign-in first. While it is on, the app's screens are hidden from the
+  recent apps view and screenshots. If the phone's screen lock is removed, the app lock turns itself off.
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
   card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
   `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.
