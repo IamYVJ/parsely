@@ -35,8 +35,9 @@ fun linkEntries(entries: List<Entry>): List<Entry> {
         val id = e.sms.id
         when {
             id in pairs -> e.copy(transferWith = pairs[id])
+            // A refund that names no card goes back to the card of its purchase.
             id in refunds -> byId.getValue(refunds.getValue(id)).let { d ->
-                e.copy(refundOf = RefundLink(d.sms.id, d.sms.date, d.txn?.counterparty))
+                e.copy(refundOf = RefundLink(d.sms.id, d.sms.date, d.txn?.counterparty), account = e.account ?: d.account)
             }
             id in refunded -> e.copy(refunded = refunded.getValue(id))
             else -> e

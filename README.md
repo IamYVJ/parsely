@@ -36,11 +36,14 @@ Website: https://iamyvj.github.io/parsely/
 - A UPI alert that names no card but names your own UPI ID ("your VPA …") is grouped under that ID.
 - **Combined**: with two or more categories, Home has a *Combined* card. Pick categories (say every credit
   card) to see them added together; tap it for the full view. Money moved between them is left out.
-- **Spent by month**: a category shows a bar chart of the last six months up to the month shown, for all cards
+- **Spent by month**: a category shows a bar chart of the six months up to the end of the period shown, for all cards
   or the one picked. Tap a bar to read its amount.
 - **Available**: the latest balance or limit left the bank reported, per card under *By card*, or in the
   summary when one card is in view.
-- **Category**: credits and debits grouped by day, with Spent and Received for the month. Switch to
+- **Periods**: a category and *Spending by label* show one month at first. *Period* switches to a year, a custom
+  range of days (picked in a calendar, or typed) or all time; the arrows step to the period before or after,
+  of the same length. Budgets show only for a single month.
+- **Category**: credits and debits grouped by day, with Spent and Received for the period. Switch to
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
   When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,
   or pick one card to see only its transactions.
@@ -50,12 +53,12 @@ Website: https://iamyvj.github.io/parsely/
   bills for only one card. Unpaid bills stay for 75 days; paid ones until a week after their due date.
 - **Budgets**: *Set monthly budget* in a category's menu sets a spending limit in rupees. Home and the
   category's month view show a bar of how much is spent, with what is left or how far over it is.
-- **Top merchants**: a category lists where the money went in the month or card shown: spending per merchant,
+- **Top merchants**: a category lists where the money went in the period or card shown: spending per merchant,
   most first. Spellings of one merchant count together (`SWIGGY`, `Swiggy Ltd`, `PAYU*SWIGGY`, `swiggy@icici`,
   and names spaced differently). Tap a merchant to see only its transactions.
 - **Labels**: give a merchant a label such as *Food* or *Travel* by tapping a transaction and choosing *Label*.
   The label applies to that merchant on every card and bank. *Spending by label* in Home's menu totals your
-  spending per label for a month or all time, with unlabelled merchants last so you can label them from there.
+  spending per label for the period picked, with unlabelled merchants last so you can label them from there.
   Transfers between your own accounts are left out.
 - **Refunds**: a refund or reversal is matched to the purchase it gives money back for: an earlier debit on the
   same card (or from the same sender, when the refund names no card) within 60 days, of the same amount, or part
@@ -67,7 +70,7 @@ Website: https://iamyvj.github.io/parsely/
   (25 to 35 days apart, at least three in a row, within 10% of the last amount), with when the next charge is
   expected and the monthly total. Frequent orders from one shop don't count. A plan with no charge for more than
   10 days past its expected date moves to *May have stopped*, and drops out four months later.
-- **Export to CSV**: a category's menu shares the transactions shown (the month or all time, the card picked and
+- **Export to CSV**: a category's menu shares the transactions shown (the period, the card picked and
   the merchant picked) as a CSV file, through Android's share sheet, so you choose where it goes. Columns: date,
   time, type, amount, currency, merchant, card, sender, category, label and a note for transfers and refunds.
   Cells that a spreadsheet would run as a formula are written as text. The file is kept in the app's cache, and

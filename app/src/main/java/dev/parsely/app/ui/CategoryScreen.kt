@@ -79,9 +79,10 @@ fun CategoryScreen(
     onSaveSender: (senderKey: String, edit: SenderEdit, listed: Collection<String>) -> Unit,
     labelActions: LabelActions,
 ) {
-    // Month shown, as "yyyy-MM"; null shows all time.
-    var monthKey by rememberSaveable { mutableStateOf<String?>(YearMonth.now().toString()) }
-    val month = monthKey?.let { YearMonth.parse(it) }
+    // Period shown, saved as its key; see Period.parse.
+    var periodKey by rememberSaveable { mutableStateOf(Period.thisMonth().key) }
+    val period = Period.parse(periodKey)
+    val month = period.budgetMonth
     var showOthers by rememberSaveable { mutableStateOf(false) }
     // Merchant picked in Top merchants, as its key; null shows every transaction.
     var merchant by rememberSaveable { mutableStateOf<String?>(null) }
@@ -104,7 +105,7 @@ fun CategoryScreen(
     // Cards and accounts in this category's transactions, most used first.
     val cards = remember(all) { all.cardKeys() }
     val card = selectedCard?.takeIf { cards.size > 1 && it in cards }
-    val inMonthAllCards = remember(all, month) { if (month == null) all else all.filter { yearMonth(it.sms.date) == month } }
+    val inMonthAllCards = remember(all, period) { all.inPeriod(period) }
     val inMonth = remember(inMonthAllCards, card) {
         if (card == null) inMonthAllCards else inMonthAllCards.filter { it.cardKey() == card }
     }
@@ -117,7 +118,7 @@ fun CategoryScreen(
         (card ?: cards.singleOrNull())?.let { all.latestAvailable(it) }
     }
     // Spending trend: the six months up to the one shown, for the card picked.
-    val trendEnd = month ?: YearMonth.now()
+    val trendEnd = period.chartEnd(LocalDate.now())
     val trend = remember(all, card, trendEnd) {
         monthlySpent(if (card == null) all else all.filter { it.cardKey() == card }, trendEnd, 6)
     }
@@ -149,8 +150,7 @@ fun CategoryScreen(
                             enabled = shown.any { it.txn != null },
                             onClick = {
                                 menu = false
-                                val period = month?.let { monthLabel(it) } ?: "all time"
-                                shareCsv(context, exportName(category?.name ?: "Combined", period), state.toCsv(shown))
+                                shareCsv(context, exportName(category?.name ?: "Combined", periodLabel(period)), state.toCsv(shown))
                             },
                         )
                         // The combined view has nothing to rename or delete.
@@ -176,9 +176,9 @@ fun CategoryScreen(
             ),
         ) {
             item {
-                MonthBar(
-                    month = month,
-                    onChange = { monthKey = it?.toString() },
+                PeriodBar(
+                    period = period,
+                    onChange = { periodKey = it.key },
                 )
             }
             if (cards.size > 1) {
@@ -238,8 +238,8 @@ fun CategoryScreen(
             } else if (shown.isEmpty()) {
                 item {
                     Hint(
-                        if (month == null) "No transactions found."
-                        else "No transactions in ${monthLabel(month)}.",
+                        if (period == Period.AllTime) "No transactions found."
+                        else "No transactions in ${periodLabel(period)}.",
                     )
                 }
             }
@@ -313,32 +313,6 @@ fun CategoryScreen(
             confirmButton = { TextButton(onClick = { deleting = false; onDelete() }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
         )
-    }
-}
-
-@Composable
-internal fun MonthBar(month: YearMonth?, onChange: (YearMonth?) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { onChange((month ?: YearMonth.now()).minusMonths(1)) }) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
-        }
-        Text(
-            month?.let { monthLabel(it) } ?: "All time",
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        IconButton(
-            onClick = { onChange((month ?: YearMonth.now()).plusMonths(1)) },
-            enabled = month != null && month < YearMonth.now(),
-        ) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
-        }
-        TextButton(onClick = { onChange(if (month == null) YearMonth.now() else null) }) {
-            Text(if (month == null) "By month" else "All time")
-        }
     }
 }
 

@@ -45,10 +45,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Label
 import dev.parsely.app.model.*
-import java.time.YearMonth
 
 /**
- * Spending in every category, grouped by the labels given to merchants, for a month or all time.
+ * Spending in every category, grouped by the labels given to merchants, for a month, a year, a range of days or all time.
  * Unlabelled merchants are listed last, so they can be labelled from here.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,17 +59,15 @@ fun LabelsScreen(
     onRenameLabel: (id: String, name: String) -> Unit,
     onDeleteLabel: (id: String) -> Unit,
 ) {
-    var monthKey by rememberSaveable { mutableStateOf<String?>(YearMonth.now().toString()) }
-    val month = monthKey?.let { YearMonth.parse(it) }
+    var periodKey by rememberSaveable { mutableStateOf(Period.thisMonth().key) }
+    val period = Period.parse(periodKey)
     var open by rememberSaveable { mutableStateOf(setOf<String>()) }
     var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
     var renaming by remember { mutableStateOf<Label?>(null) }
     var deleting by remember { mutableStateOf<Label?>(null) }
 
     val inCategories = remember(state.entries, state.tags) { state.entries.filter { state.categoryOf(it) != null } }
-    val inPeriod = remember(inCategories, month) {
-        if (month == null) inCategories else inCategories.filter { yearMonth(it.sms.date) == month }
-    }
+    val inPeriod = remember(inCategories, period) { inCategories.inPeriod(period) }
     val byLabel = remember(inPeriod, state.labels, state.merchantLabels) { state.spendingByLabel(inPeriod) }
     val total = byLabel.sumOf { it.amount }
 
@@ -88,11 +85,11 @@ fun LabelsScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp),
         ) {
-            item { MonthBar(month = month, onChange = { monthKey = it?.toString() }) }
+            item { PeriodBar(period = period, onChange = { periodKey = it.key }) }
             when {
                 state.loading -> item { Hint("Loading messages…") }
                 byLabel.isEmpty() -> item {
-                    Hint(if (month == null) "No spending found." else "No spending in ${monthLabel(month)}.")
+                    Hint(if (period == Period.AllTime) "No spending found." else "No spending in ${periodLabel(period)}.")
                 }
                 state.labels.isEmpty() -> item {
                     Hint("Give merchants labels such as Food or Travel: tap one below, or open a transaction and choose Label.")

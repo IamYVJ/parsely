@@ -30,6 +30,12 @@ class RefundTotalsTest {
         assertEquals("Flipkart", r.spendName)
     }
 
+    @Test fun aRefundWithoutACardTakesItsPurchasesCard() {
+        val buy = e(TxnType.DEBIT, 500.0, 0, "Flipkart", account = "XX9")
+        val back = Entry(Sms(99, "HDFCBK", "", 3 * day), "HDFCBK", null, Transaction(TxnType.CREDIT, 500.0, "INR", null, null, null, refund = true))
+        assertEquals("XX9", linkEntries(listOf(buy, back))[1].account)
+    }
+
     @Test fun aRefundIsNeverATransfer() {
         // An equal debit on another account, a day away, would look like a transfer.
         val buy = e(TxnType.DEBIT, 500.0, 0, "Flipkart")
