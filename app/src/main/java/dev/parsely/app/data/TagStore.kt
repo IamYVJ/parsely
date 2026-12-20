@@ -41,6 +41,20 @@ class TagStore(context: Context) {
         saveCategories(categories().filterNot { it.id == id })
         saveTags(tags().filterValues { it != id })
         setCombined(combined() - id)
+        setBudget(id, null)
+    }
+
+    /** Category id to its monthly spending limit. */
+    fun budgets(): Map<String, Double> {
+        val o = JSONObject(prefs.getString(KEY_BUDGETS, "{}") ?: "{}")
+        return o.keys().asSequence().associateWith { o.getDouble(it) }
+    }
+
+    /** Sets, or with null removes, the monthly limit of category [id]. */
+    fun setBudget(id: String, amount: Double?) {
+        val now = budgets().toMutableMap()
+        if (amount == null || amount <= 0.0) now.remove(id) else now[id] = amount
+        prefs.edit().putString(KEY_BUDGETS, JSONObject(now as Map<*, *>).toString()).apply()
     }
 
     /** Categories picked for the combined view on Home. */
@@ -100,5 +114,6 @@ class TagStore(context: Context) {
         const val KEY_ALIASES = "card_aliases"
         const val KEY_KNOWN = "known_cards"
         const val KEY_COMBINED = "combined"
+        const val KEY_BUDGETS = "budgets"
     }
 }

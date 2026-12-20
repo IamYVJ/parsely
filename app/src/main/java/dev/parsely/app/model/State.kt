@@ -56,6 +56,8 @@ data class UiState(
     val knownCards: Set<String> = emptySet(),
     /** Categories picked for the combined view on Home. */
     val combined: Set<String> = emptySet(),
+    /** Category id to its monthly spending limit, in rupees. */
+    val budgets: Map<String, Double> = emptyMap(),
 ) {
     fun cardName(senderKey: String, account: String): String = Cards.nameOf(cardNames, senderKey, account)
 

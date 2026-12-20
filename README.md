@@ -47,6 +47,8 @@ Website: https://iamyvj.github.io/parsely/
   categories show on Home: what is left to pay and by when. Credits on that card after the bill arrived count as
   payments, so the bill turns *Paid* once they cover it. A credit that names no card counts when the sender has
   bills for only one card. Unpaid bills stay for 75 days; paid ones until a week after their due date.
+- **Budgets**: *Set monthly budget* in a category's menu sets a spending limit in rupees. Home and the
+  category's month view show a bar of how much is spent, with what is left or how far over it is.
 - **Top merchants**: a category lists where the money went in the month or card shown: spending per merchant,
   most first. Spellings of one merchant count together (`SWIGGY`, `Swiggy Ltd`, `PAYU*SWIGGY`, `swiggy@icici`).
   Tap a merchant to see only its transactions.

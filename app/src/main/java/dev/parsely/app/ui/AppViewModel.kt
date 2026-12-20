@@ -41,6 +41,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             aliases = store.aliases(),
             knownCards = store.knownCards(),
             combined = store.combined(),
+            budgets = store.budgets(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -144,8 +145,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 aliases = store.aliases(),
                 knownCards = store.knownCards(),
                 combined = store.combined(),
+                budgets = store.budgets(),
             )
         }
+    }
+
+    /** Sets, or with null removes, the monthly spending limit of [categoryId]. */
+    fun setBudget(categoryId: String, amount: Double?) {
+        store.setBudget(categoryId, amount)
+        refreshTags()
     }
 
     /** Adds [categoryId] to, or takes it out of, the combined view on Home. */

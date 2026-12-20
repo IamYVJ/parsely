@@ -73,6 +73,7 @@ fun CategoryScreen(
     onManageSenders: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
+    onSetBudget: (Double?) -> Unit,
     onAddCategory: (name: String) -> Category?,
     onSaveSender: (senderKey: String, edit: SenderEdit, listed: Collection<String>) -> Unit,
 ) {
@@ -87,6 +88,7 @@ fun CategoryScreen(
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var budgeting by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(setOf<Long>()) }
     // The card whose tag dialog is open from a transaction: sender key and account.
     var cardDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
@@ -142,6 +144,10 @@ fun CategoryScreen(
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Tag senders") }, onClick = { menu = false; onManageSenders() })
                             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
+                            DropdownMenuItem(
+                                text = { Text(if (category.id in state.budgets) "Change budget" else "Set monthly budget") },
+                                onClick = { menu = false; budgeting = true },
+                            )
                             DropdownMenuItem(text = { Text("Delete category") }, onClick = { menu = false; deleting = true })
                         }
                     }
@@ -175,7 +181,12 @@ fun CategoryScreen(
                     }
                 }
             }
-            item { Summary(totals, sources, byCard, ::label, available) }
+            item {
+                // A budget is per month and for the whole category.
+                val budget = if (month == null || card != null || category == null) null
+                else totals.budgetUse(state.budgets[category.id])
+                Summary(totals, sources, byCard, ::label, available, budget)
+            }
             if (trend.points.any { it.amount > 0 }) {
                 item { TrendCard(trend) }
             }
@@ -267,6 +278,14 @@ fun CategoryScreen(
             dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
         )
     }
+    if (budgeting && category != null) {
+        BudgetDialog(
+            categoryName = category.name,
+            current = state.budgets[category.id],
+            onDismiss = { budgeting = false },
+            onSave = { onSetBudget(it); budgeting = false },
+        )
+    }
     if (deleting) {
         AlertDialog(
             onDismissRequest = { deleting = false },
@@ -311,6 +330,7 @@ private fun Summary(
     byCard: List<CardSummary>,
     label: (cardKey: String) -> String,
     available: Money?,
+    budget: BudgetUse?,
 ) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -318,6 +338,10 @@ private fun Summary(
             available?.let {
                 Spacer(Modifier.height(4.dp))
                 Text("Available ${money(it.amount, it.currency)}", style = MaterialTheme.typography.bodyMedium)
+            }
+            budget?.let {
+                Spacer(Modifier.height(12.dp))
+                BudgetBar(it)
             }
             Spacer(Modifier.height(8.dp))
             Text(

@@ -81,6 +81,26 @@ class HomeScreenTest {
         assertEquals("c", opened)
     }
 
+    @Test fun showsBudgetLeftAndOver() {
+        val spend = Entry(
+            sms = Sms(9, "HDFCBK", "spent", at(today)),
+            senderKey = "HDFCBK",
+            account = "XX1111",
+            txn = Transaction(TxnType.DEBIT, 3000.0, "INR", "Shop", "XX1111", null),
+        )
+        show(
+            UiState(
+                loading = false,
+                entries = listOf(spend),
+                tags = mapOf("HDFCBK" to "c", "HSBCIN" to "d"),
+                categories = listOf(Category("c", "Cards"), Category("d", "Other")),
+                budgets = mapOf("c" to 2000.0, "d" to 500.0),
+            ),
+        )
+        rule.onNodeWithText("₹1,000 over the ₹2,000 budget").assertExists()
+        rule.onNodeWithText("₹500 left of ₹500").assertExists()
+    }
+
     @Test fun noBillsNoSection() {
         show(UiState(loading = false, tags = mapOf("HDFCBK" to "c"), categories = listOf(Category("c", "Cards"))))
         rule.onNodeWithText("Card bills").assertDoesNotExist()

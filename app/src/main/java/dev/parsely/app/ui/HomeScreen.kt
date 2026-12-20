@@ -221,6 +221,10 @@ private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit
             )
             Spacer(Modifier.height(12.dp))
             SpentReceived(totals, MaterialTheme.typography.titleMedium)
+            totals.budgetUse(state.budgets[category.id])?.let {
+                Spacer(Modifier.height(12.dp))
+                BudgetBar(it)
+            }
             if (last?.txn != null) {
                 Spacer(Modifier.height(12.dp))
                 val t = last.txn

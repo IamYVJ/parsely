@@ -106,6 +106,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onManageSenders = { push(Screen.Senders) },
                 onRename = {},
                 onDelete = {},
+                onSetBudget = {},
                 onAddCategory = vm::addCategory,
                 onSaveSender = vm::saveSender,
             )
@@ -123,6 +124,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                         onManageSenders = { push(Screen.Senders) },
                         onRename = { vm.renameCategory(category.id, it) },
                         onDelete = { vm.deleteCategory(category.id) },
+                        onSetBudget = { vm.setBudget(category.id, it) },
                         onAddCategory = vm::addCategory,
                         onSaveSender = vm::saveSender,
                     )
