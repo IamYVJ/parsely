@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,12 +53,17 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onToggleCombined: (categoryId: String) -> Unit,
     onOpenCombined: () -> Unit,
+    onSearch: () -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Parsely") },
                 actions = {
+                    // Searching needs categories to search in.
+                    if (state.categories.isNotEmpty()) {
+                        IconButton(onClick = onSearch) { Icon(Icons.Default.Search, contentDescription = "Search") }
+                    }
                     IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
                 },
             )

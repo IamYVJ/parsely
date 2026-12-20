@@ -46,6 +46,7 @@ sealed interface Screen {
     data object Senders : Screen
     data class CategoryDetail(val id: String) : Screen
     data object Combined : Screen
+    data object Search : Screen
 }
 
 @Composable
@@ -88,7 +89,9 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onRefresh = vm::load,
                 onToggleCombined = vm::toggleCombined,
                 onOpenCombined = { push(Screen.Combined) },
+                onSearch = { push(Screen.Search) },
             )
+            Screen.Search -> SearchScreen(state = state, onBack = ::pop)
             Screen.Senders -> SendersScreen(
                 state = state,
                 onBack = ::pop,

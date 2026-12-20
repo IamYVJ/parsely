@@ -341,7 +341,7 @@ private fun Summary(
 }
 
 @Composable
-private fun DayHeader(day: LocalDate) {
+internal fun DayHeader(day: LocalDate) {
     Text(
         dayLabel(day),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
@@ -351,14 +351,27 @@ private fun DayHeader(day: LocalDate) {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/**
+ * One message: a transaction with its amount, or another message's text. [extra] goes at the end of
+ * the line under it, e.g. the category; [withDate] shows the date as well as the time.
+ */
 @Composable
-private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: () -> Unit, onCard: (() -> Unit)?) {
+internal fun EntryRow(
+    entry: Entry,
+    cardName: String?,
+    open: Boolean,
+    onClick: () -> Unit,
+    onCard: (() -> Unit)?,
+    extra: String? = null,
+    withDate: Boolean = false,
+) {
+    val time = if (withDate) shortDateTime(entry.sms.date) else timeOf(entry.sms.date)
     val t = entry.txn
     val color: Color = when (t?.type) {
         TxnType.DEBIT -> debitColor()
@@ -400,10 +413,11 @@ private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: ()
                     )
                     Text(
                         listOfNotNull(
-                            timeOf(entry.sms.date),
+                            time,
                             cardName,
                             entry.senderKey,
                             if (entry.transferWith != null) "Between your accounts" else null,
+                            extra,
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -416,7 +430,7 @@ private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: ()
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${timeOf(entry.sms.date)} · ${entry.senderKey}",
+                        listOfNotNull(time, entry.senderKey, extra).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

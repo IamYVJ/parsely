@@ -43,6 +43,9 @@ Website: https://iamyvj.github.io/parsely/
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
   When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,
   or pick one card to see only its transactions.
+- **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
+  card, sender, category or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
+  `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.
 - OTPs, offers, bill reminders and declined transactions are left out of the transaction list.
 
 ## Build
