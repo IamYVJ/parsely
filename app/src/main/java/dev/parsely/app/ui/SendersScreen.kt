@@ -102,6 +102,7 @@ fun SendersScreen(
                 placeholder = { Text("Search sender, number or text") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
+                keyboardOptions = SearchKeyboard,
             )
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),

@@ -150,6 +150,7 @@ internal fun TagDialog(
                         label = { Text("New category") },
                         placeholder = { Text("e.g. HSBC Credit Card") },
                         singleLine = true,
+                        keyboardOptions = NameKeyboard,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (cards.isNotEmpty()) {
@@ -401,6 +402,7 @@ private fun TextDialog(
                 onValueChange = { text = it },
                 placeholder = { Text(placeholder) },
                 singleLine = true,
+                keyboardOptions = NameKeyboard,
             )
         },
         confirmButton = { TextButton(onClick = { onConfirm(text) }) { Text(confirm) } },

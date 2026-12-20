@@ -237,7 +237,7 @@ fun CategoryScreen(
         AlertDialog(
             onDismissRequest = { renaming = false },
             title = { Text("Rename category") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, keyboardOptions = NameKeyboard) },
             confirmButton = { TextButton(onClick = { onRename(name); renaming = false }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
         )
