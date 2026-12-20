@@ -59,6 +59,7 @@ class HomeScreenTest {
                     onOpenCombined = {},
                     onSearch = {},
                     onLabels = {},
+                    onSubscriptions = {},
                 )
             }
         }

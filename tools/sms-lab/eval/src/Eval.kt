@@ -1,6 +1,10 @@
 package dev.parsely.eval
 
+import dev.parsely.app.data.Sms
+import dev.parsely.app.model.Entry
 import dev.parsely.app.model.Merchants
+import dev.parsely.app.model.localDate
+import dev.parsely.app.model.subscriptions
 import dev.parsely.app.parse.BillParser
 import dev.parsely.app.parse.RefundCandidate
 import dev.parsely.app.parse.Refunds
@@ -66,6 +70,7 @@ fun main(args: Array<String>) {
     val counts = sortedMapOf<String, Int>()
     fun count(k: String) { counts[k] = (counts[k] ?: 0) + 1 }
     val candidates = ArrayList<RefundCandidate>()
+    val entries = ArrayList<Entry>()
 
     input.forEachLine(Charsets.UTF_8) { line ->
         val cols = line.split('\t', limit = 3)
@@ -86,6 +91,9 @@ fun main(args: Array<String>) {
 
         if (txn == null && error == null) countBill(body, sender, ::count)
         if (txn != null) {
+            val date = cols[1].trim().toLongOrNull() ?: 0L
+            // No message text is kept: only what the parser read.
+            entries += Entry(Sms(entries.size.toLong(), address, "", date), sender, txn.account?.let { "$sender|$it" }, txn)
             candidates += RefundCandidate(
                 candidates.size.toLong(), sender, cols[1].trim().toLongOrNull() ?: 0L, txn.type, txn.amount, txn.currency,
                 txn.account?.let { "$sender|$it" }, txn.counterparty?.let { Merchants.key(it) }?.ifEmpty { null }, txn.refund,
@@ -117,12 +125,23 @@ fun main(args: Array<String>) {
     }
 
     countRefunds(candidates, ::count)
+    countSubscriptions(entries, ::count)
 
     val report = File(dir, REPORT_NAME)
     report.writeText(render(counts, groups.values), Charsets.UTF_8)
 
     counts.forEach { (k, v) -> println("$k: $v") }
     println("report: $report")
+}
+
+/** Counts subscriptions found, as of the newest message. Counts only: never names or amounts. */
+private fun countSubscriptions(entries: List<Entry>, count: (String) -> Unit) {
+    val today = entries.maxOfOrNull { localDate(it.sms.date) } ?: return
+    for (s in entries.subscriptions(today)) {
+        count("subscriptions: found")
+        count(if (s.mayHaveStopped(today)) "subscriptions: may have stopped" else "subscriptions: active")
+        count("subscriptions: " + when (s.charges.size) { in 3..5 -> "3-5"; in 6..11 -> "6-11"; else -> "12+" } + " charges")
+    }
 }
 
 /** Counts refunds read and matched to a purchase. Counts only: never text or amounts. */

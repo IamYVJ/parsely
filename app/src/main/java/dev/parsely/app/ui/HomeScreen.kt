@@ -65,6 +65,7 @@ fun HomeScreen(
     onOpenCombined: () -> Unit,
     onSearch: () -> Unit,
     onLabels: () -> Unit,
+    onSubscriptions: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val bills = remember(state.entries, state.tags, state.categories) { state.cardBills(LocalDate.now()) }
@@ -83,6 +84,7 @@ fun HomeScreen(
                             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                 DropdownMenuItem(text = { Text("Spending by label") }, onClick = { menu = false; onLabels() })
+                                DropdownMenuItem(text = { Text("Subscriptions") }, onClick = { menu = false; onSubscriptions() })
                             }
                         }
                     }

@@ -48,6 +48,7 @@ sealed interface Screen {
     data object Combined : Screen
     data object Search : Screen
     data object Labels : Screen
+    data object Subscriptions : Screen
 }
 
 @Composable
@@ -93,7 +94,9 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onOpenCombined = { push(Screen.Combined) },
                 onSearch = { push(Screen.Search) },
                 onLabels = { push(Screen.Labels) },
+                onSubscriptions = { push(Screen.Subscriptions) },
             )
+            Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop)
             Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions)
             Screen.Labels -> LabelsScreen(
                 state = state,

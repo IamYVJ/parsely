@@ -62,6 +62,10 @@ Website: https://iamyvj.github.io/parsely/
   adding to Received, and comes off its merchant and label; the purchase shows *Refunded*. A refund with no
   purchase found (such as a tax refund) stays under Received. Notices that a refund "will be credited" are not
   counted as refunds, and a refund is never taken for a card bill payment or a transfer.
+- **Subscriptions**: *Subscriptions* in Home's menu lists payments charged about once a month at one merchant
+  (25 to 35 days apart, at least three in a row, within 10% of the last amount), with when the next charge is
+  expected and the monthly total. Frequent orders from one shop don't count. A plan with no charge for more than
+  10 days past its expected date moves to *May have stopped*, and drops out four months later.
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
   card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
   `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.
