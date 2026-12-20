@@ -220,4 +220,41 @@ class TransactionParserTest {
         assertEquals("9876543210", SenderKey.of("+91 98765 43210"))
         assertEquals("9876543210", SenderKey.of("09876543210"))
     }
+
+    @Test fun accountNeedsWordStartForAc() {
+        // "Mac 59990" in an offer is a price, not account 59990.
+        assertNull(TransactionParser.accountOf("Phone Rs 19990* Mac 59990* Tab 24990*. T&C apply"))
+        assertEquals("XX3456", TransactionParser.accountOf("Rs 500 debited from Ac 123456 on 05-12"))
+    }
+
+    @Test fun cardGluedToBankNameStillReads() {
+        assertEquals("XX4321", TransactionParser.accountOf("INR 450.00 is spent on your BOBCARD ending 4321 at SHOP"))
+    }
+
+    @Test fun anotherBanksAccountIsThePayeeNotTheUser() {
+        val neft = "HSBC: Dear HSBC Customer, your NEFT transaction with reference number HSBCN12345678901 " +
+            "for INR 5,000.00 has been credited to the HDFC A/c XXXXXXXXXX1234 of RAVI KUMAR on 01-12-2026 at 10:00:00 ."
+        assertNull(TransactionParser.parse(neft, "HSBCIN")!!.account)
+        // Without a sender there is nothing to compare, so the old reading stays.
+        assertEquals("XX1234", TransactionParser.accountOf(neft))
+    }
+
+    @Test fun ownBankAccountIsKeptAndFirstOwnNumberWins() {
+        assertEquals("XX9876", TransactionParser.accountOf("Sent Rs.100.00 From HDFC Bank A/C *9876 To ICICI Bank A/c XX5555", "HDFCBK"))
+        assertEquals("XX5555", TransactionParser.accountOf("Rs 900 sent from your HDFC A/c XX1111 to your ICICI Bank A/c XX5555", "ICICIB"))
+    }
+
+    @Test fun walletsMayNameAnyBanksCard() {
+        assertEquals("XX4321", TransactionParser.accountOf("Payment of Rs 1200.00 is due today on your Axis Bank Credit Card ending 4321.", "IPAYTM"))
+    }
+
+    @Test fun ownUpiIdIsTheAccountWhenNoCardIsNamed() {
+        assertEquals("abc@okhdfc", TransactionParser.accountOf("Rs 250 debited via UPI from your VPA abc@okhdfc to swiggy@icici on 05-12"))
+    }
+
+    @Test fun otherPartysUpiIdIsNeverTheAccount() {
+        assertNull(TransactionParser.accountOf("Rs 250 debited via UPI to VPA swiggy@icici on 05-12. Ref 1234"))
+        assertNull(TransactionParser.accountOf("Rs 250 credited on 05-12 from VPA friend@ybl. Ref 1234"))
+        assertEquals("XX1234", TransactionParser.accountOf("Rs. 9.00 credited to a/c XXXXXX1234 on 05-12-26 by a/c linked to VPA friend@okaxis"))
+    }
 }

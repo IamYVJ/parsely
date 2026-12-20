@@ -5,10 +5,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-data class Category(val id: String, val name: String)
-
 /**
- * Keeps the user's categories and which sender belongs to which category.
+ * Keeps the user's categories and which sender, or which card or account of a sender,
+ * belongs to which category.
  * Stored on the device only.
  */
 class TagStore(context: Context) {
@@ -22,7 +21,7 @@ class TagStore(context: Context) {
         }
     }
 
-    /** Sender key to category id. */
+    /** Tag key (a sender key, or sender and account; see [Tags]) to category id. */
     fun tags(): Map<String, String> {
         val o = JSONObject(prefs.getString(KEY_TAGS, "{}") ?: "{}")
         return o.keys().asSequence().associateWith { o.getString(it) }
@@ -41,12 +40,47 @@ class TagStore(context: Context) {
     fun deleteCategory(id: String) {
         saveCategories(categories().filterNot { it.id == id })
         saveTags(tags().filterValues { it != id })
+        setCombined(combined() - id)
     }
 
-    fun setTag(senderKey: String, categoryId: String?) {
-        val t = tags().toMutableMap()
-        if (categoryId == null) t.remove(senderKey) else t[senderKey] = categoryId
-        saveTags(t)
+    /** Categories picked for the combined view on Home. */
+    fun combined(): Set<String> {
+        val arr = JSONArray(prefs.getString(KEY_COMBINED, "[]"))
+        return (0 until arr.length()).map { arr.getString(it) }.toSet()
+    }
+
+    fun setCombined(ids: Set<String>) {
+        prefs.edit().putString(KEY_COMBINED, JSONArray(ids.sorted()).toString()).apply()
+    }
+
+    /** Card key ("HDFCBK|XX1234") to the name the user gave it. */
+    fun cardNames(): Map<String, String> = map(KEY_NAMES)
+
+    /** Card key of a merged card to the account it was merged into. */
+    fun aliases(): Map<String, String> = map(KEY_ALIASES)
+
+    /** Card keys listed the last time their sender's tags were saved. */
+    fun knownCards(): Set<String> {
+        val arr = JSONArray(prefs.getString(KEY_KNOWN, "[]"))
+        return (0 until arr.length()).map { arr.getString(it) }.toSet()
+    }
+
+    /** Saves everything the tag dialog changed for [senderKey]; [listed] are the cards it showed. */
+    fun saveSender(senderKey: String, edit: SenderEdit, listed: Collection<String>) {
+        saveTags(Tags.withSender(tags(), senderKey, edit.whole, edit.perAccount))
+        putMap(KEY_NAMES, Cards.withSender(cardNames(), senderKey, edit.names))
+        putMap(KEY_ALIASES, Cards.withSender(aliases(), senderKey, edit.aliases))
+        val known = knownCards() + listed.map { Tags.accountKey(senderKey, it) }
+        prefs.edit().putString(KEY_KNOWN, JSONArray(known.sorted()).toString()).apply()
+    }
+
+    private fun map(key: String): Map<String, String> {
+        val o = JSONObject(prefs.getString(key, "{}") ?: "{}")
+        return o.keys().asSequence().associateWith { o.getString(it) }
+    }
+
+    private fun putMap(key: String, map: Map<String, String>) {
+        prefs.edit().putString(key, JSONObject(map).toString()).apply()
     }
 
     private fun saveCategories(list: List<Category>) {
@@ -62,5 +96,9 @@ class TagStore(context: Context) {
     private companion object {
         const val KEY_CATEGORIES = "categories"
         const val KEY_TAGS = "tags"
+        const val KEY_NAMES = "card_names"
+        const val KEY_ALIASES = "card_aliases"
+        const val KEY_KNOWN = "known_cards"
+        const val KEY_COMBINED = "combined"
     }
 }

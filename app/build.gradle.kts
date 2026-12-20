@@ -47,6 +47,10 @@ android {
     buildFeatures {
         compose = true
     }
+    // Screen tests run on the JVM under Robolectric, so CI needs no emulator.
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 dependencies {
@@ -62,4 +66,10 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    // The empty activity that Compose screen tests host their content in.
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

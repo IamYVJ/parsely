@@ -30,8 +30,6 @@ private val dayFmt = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 private val shortFmt = DateTimeFormatter.ofPattern("d MMM, h:mm a")
 private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy")
 
-fun localDate(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
-fun yearMonth(millis: Long): YearMonth = YearMonth.from(Instant.ofEpochMilli(millis).atZone(zone))
 fun timeOf(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).format(timeFmt)
 fun shortDateTime(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).format(shortFmt)
 fun monthLabel(ym: YearMonth): String = ym.format(monthFmt)

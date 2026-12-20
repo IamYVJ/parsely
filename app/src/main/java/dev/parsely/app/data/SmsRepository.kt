@@ -5,14 +5,6 @@ import android.provider.Telephony
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-data class Sms(
-    val id: Long,
-    val address: String,
-    val body: String,
-    /** Time the message was received, in epoch millis. */
-    val date: Long,
-)
-
 class SmsRepository(private val context: Context) {
 
     /** Every message in the inbox, newest first. */

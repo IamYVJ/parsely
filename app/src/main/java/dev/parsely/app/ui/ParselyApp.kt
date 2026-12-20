@@ -39,11 +39,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.parsely.app.model.*
 
 sealed interface Screen {
     data object Home : Screen
     data object Senders : Screen
     data class CategoryDetail(val id: String) : Screen
+    data object Combined : Screen
 }
 
 @Composable
@@ -84,12 +86,25 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onOpenCategory = { push(Screen.CategoryDetail(it)) },
                 onTagSenders = { push(Screen.Senders) },
                 onRefresh = vm::load,
+                onToggleCombined = vm::toggleCombined,
+                onOpenCombined = { push(Screen.Combined) },
             )
             Screen.Senders -> SendersScreen(
                 state = state,
                 onBack = ::pop,
-                onSetTag = vm::setTag,
+                onSaveSender = vm::saveSender,
                 onAddCategory = vm::addCategory,
+            )
+            Screen.Combined -> CategoryScreen(
+                state = state,
+                category = null,
+                categoryIds = state.combined,
+                onBack = ::pop,
+                onManageSenders = { push(Screen.Senders) },
+                onRename = {},
+                onDelete = {},
+                onAddCategory = vm::addCategory,
+                onSaveSender = vm::saveSender,
             )
             is Screen.CategoryDetail -> {
                 val category = state.categories.firstOrNull { it.id == screen.id }
@@ -100,10 +115,13 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                     CategoryScreen(
                         state = state,
                         category = category,
+                        categoryIds = setOf(category.id),
                         onBack = ::pop,
                         onManageSenders = { push(Screen.Senders) },
                         onRename = { vm.renameCategory(category.id, it) },
                         onDelete = { vm.deleteCategory(category.id) },
+                        onAddCategory = vm::addCategory,
+                        onSaveSender = vm::saveSender,
                     )
                 }
             }

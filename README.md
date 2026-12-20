@@ -19,8 +19,30 @@ Website: https://iamyvj.github.io/parsely/
 
 - **Tag senders**: pick a sender and put it in an existing category or a new one. Bank headers such as
   `AD-HSBCIN` and `VM-HSBCIN-S` count as one sender (`HSBCIN`), and phone numbers match with or without `+91`.
+- **Several cards from one sender**: when a sender's messages name more than one card or account (for example
+  `HDFCBK` for both a savings account `XX1234` and a credit card `XX5678`), its tag dialog offers
+  *Together* (the whole sender in one category) or *Split by card* (each card or account in its own category,
+  with *Everything else* for other cards and messages that name none).
+- **Cards**: in the tag dialog, each card's menu lets you name it (shown instead of `XX1234` everywhere),
+  mark it as the same card as another (for a replaced or reissued card), or separate it again. Cards seen in
+  only one transaction are tucked under *Show more*, since they are often misread numbers.
+- **New cards**: when a split sender starts sending messages for a card you haven't placed, it gets a *New*
+  badge in Tag senders and a banner on Home. Until you place it, it goes under *Everything else*.
+- Tap a transaction and choose *Move, name or merge* to open that card's tag dialog straight from a category.
+- **Transfers between your own accounts**: a debit and a credit of the same amount on two of your cards or
+  accounts within two days (a card bill paid from savings, say) are marked *Between your accounts*. When both
+  sides are in the same view, such as *All cards*, they are left out of Spent and Received.
+- A UPI alert that names no card but names your own UPI ID ("your VPA …") is grouped under that ID.
+- **Combined**: with two or more categories, Home has a *Combined* card. Pick categories (say every credit
+  card) to see them added together; tap it for the full view. Money moved between them is left out.
+- **Spent by month**: a category shows a bar chart of the last six months up to the month shown, for all cards
+  or the one picked. Tap a bar to read its amount.
+- **Available**: the latest balance or limit left the bank reported, per card under *By card*, or in the
+  summary when one card is in view.
 - **Category**: credits and debits grouped by day, with Spent and Received for the month. Switch to
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
+  When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,
+  or pick one card to see only its transactions.
 - OTPs, offers, bill reminders and declined transactions are left out of the transaction list.
 
 ## Build
@@ -28,9 +50,15 @@ Website: https://iamyvj.github.io/parsely/
 Requires JDK 17 and the Android SDK (API 35).
 
 ```
-./gradlew testDebugUnitTest   # parser tests
+./gradlew testDebugUnitTest   # all tests, screen tests included (Robolectric, no emulator needed)
 ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 ```
 
-The transaction parser lives in `app/src/main/java/dev/parsely/app/parse/` and is plain Kotlin,
-so new bank formats can be added with a test in `TransactionParserTest`.
+The parser (`parse/`), tagging and card rules (`data/`, apart from `TagStore` and `SmsRepository`) and
+screen state (`model/`) are plain Kotlin. Their tests also run without the Android SDK:
+
+```
+./gradlew -p tools/sms-lab/eval test
+```
+
+New bank formats can be added with a test in `TransactionParserTest`.

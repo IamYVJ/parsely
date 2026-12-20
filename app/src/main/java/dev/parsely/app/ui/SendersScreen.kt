@@ -11,20 +11,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -34,10 +29,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,10 +40,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
+import dev.parsely.app.data.SenderEdit
+import dev.parsely.app.data.Tags
+import dev.parsely.app.model.*
 
 private enum class SenderFilter(val label: String) {
     Banks("With transactions"),
@@ -63,7 +58,7 @@ private enum class SenderFilter(val label: String) {
 fun SendersScreen(
     state: UiState,
     onBack: () -> Unit,
-    onSetTag: (senderKey: String, categoryId: String?) -> Unit,
+    onSaveSender: (senderKey: String, edit: SenderEdit, listed: Collection<String>) -> Unit,
     onAddCategory: (name: String) -> Category?,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -75,7 +70,7 @@ fun SendersScreen(
         state.senders.filter { s ->
             val passFilter = when (filter) {
                 SenderFilter.Banks -> s.txnCount > 0
-                SenderFilter.Untagged -> state.tags[s.key] == null
+                SenderFilter.Untagged -> !Tags.isTagged(state.tags, s.key)
                 SenderFilter.All -> true
             }
             passFilter && (
@@ -107,6 +102,7 @@ fun SendersScreen(
                 placeholder = { Text("Search sender, number or text") },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                 singleLine = true,
+                keyboardOptions = SearchKeyboard,
             )
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -126,8 +122,7 @@ fun SendersScreen(
             } else {
                 LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                     items(shown, key = { it.key }) { s ->
-                        val categoryName = state.tags[s.key]?.let { id -> state.categories.firstOrNull { it.id == id }?.name }
-                        SenderRow(s, categoryName, onClick = { editing = s })
+                        SenderRow(s, tagLabel(state, s.key), hasNewCard = state.newCards(s).isNotEmpty(), onClick = { editing = s })
                         HorizontalDivider()
                     }
                 }
@@ -139,19 +134,30 @@ fun SendersScreen(
         TagDialog(
             sender = sender,
             categories = state.categories,
-            currentId = state.tags[sender.key],
+            saved = state.editFor(sender.key),
+            newCards = state.newCards(sender),
             onDismiss = { editing = null },
-            onSave = { categoryId, newName ->
-                val id = if (newName.isNotBlank()) onAddCategory(newName)?.id else categoryId
-                onSetTag(sender.key, id)
+            onAddCategory = onAddCategory,
+            onSave = { edit, listed ->
+                onSaveSender(sender.key, edit, listed)
                 editing = null
             },
         )
     }
 }
 
+/** The chip text for a sender: its category, "Split · n" when its cards go to different places, or "Tag". */
+private fun tagLabel(state: UiState, senderKey: String): String {
+    val split = Tags.accountTags(state.tags, senderKey)
+    if (split.isNotEmpty()) {
+        val ids = (split.values + listOfNotNull(state.tags[senderKey])).toSet()
+        return "Split · ${ids.size}"
+    }
+    return state.tags[senderKey]?.let { id -> state.categories.firstOrNull { it.id == id }?.name } ?: "Tag"
+}
+
 @Composable
-private fun SenderRow(s: SenderInfo, categoryName: String?, onClick: () -> Unit) {
+private fun SenderRow(s: SenderInfo, categoryName: String?, hasNewCard: Boolean, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = {
@@ -166,7 +172,15 @@ private fun SenderRow(s: SenderInfo, categoryName: String?, onClick: () -> Unit)
                 )
             }
         },
-        headlineContent = { Text(s.key, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(s.key, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (hasNewCard) {
+                    Spacer(Modifier.size(6.dp))
+                    NewBadge()
+                }
+            }
+        },
         supportingContent = {
             Column {
                 Text(
@@ -182,61 +196,4 @@ private fun SenderRow(s: SenderInfo, categoryName: String?, onClick: () -> Unit)
             AssistChip(onClick = onClick, label = { Text(categoryName ?: "Tag") })
         },
     )
-}
-
-@Composable
-private fun TagDialog(
-    sender: SenderInfo,
-    categories: List<Category>,
-    currentId: String?,
-    onDismiss: () -> Unit,
-    onSave: (categoryId: String?, newCategoryName: String) -> Unit,
-) {
-    var selected by remember { mutableStateOf(currentId) }
-    var newName by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Tag ${sender.key}") },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                if (sender.addresses.size > 1 || sender.addresses.firstOrNull() != sender.key) {
-                    Text(
-                        "Covers: ${sender.addresses.joinToString()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                categories.forEach { c ->
-                    ChoiceRow(c.name, selected == c.id && newName.isBlank()) { selected = c.id; newName = "" }
-                }
-                ChoiceRow("No category", selected == null && newName.isBlank()) { selected = null; newName = "" }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    label = { Text("New category") },
-                    placeholder = { Text("e.g. HSBC Credit Card") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(selected, newName) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
-
-@Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().selectable(selected = selected, onClick = onClick, role = Role.RadioButton)
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
-        Spacer(Modifier.size(8.dp))
-        Text(label)
-    }
 }
