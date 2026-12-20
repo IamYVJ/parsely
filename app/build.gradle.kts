@@ -12,8 +12,8 @@ android {
         applicationId = "dev.parsely.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     // Release key comes from the environment (CI secrets); without it, release builds use the debug key.
