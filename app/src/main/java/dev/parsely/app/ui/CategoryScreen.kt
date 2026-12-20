@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.AlertDialog
@@ -79,6 +80,8 @@ fun CategoryScreen(
     var monthKey by rememberSaveable { mutableStateOf<String?>(YearMonth.now().toString()) }
     val month = monthKey?.let { YearMonth.parse(it) }
     var showOthers by rememberSaveable { mutableStateOf(false) }
+    // Merchant picked in Top merchants, as its key; null shows every transaction.
+    var merchant by rememberSaveable { mutableStateOf<String?>(null) }
     // Card or account shown; null shows them together.
     var selectedCard by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
@@ -112,7 +115,15 @@ fun CategoryScreen(
     val trend = remember(all, card, trendEnd) {
         monthlySpent(if (card == null) all else all.filter { it.cardKey() == card }, trendEnd, 6)
     }
-    val shown = remember(inMonth, showOthers) { if (showOthers) inMonth else inMonth.filter { it.txn != null } }
+    val merchants = remember(inMonth) { inMonth.topMerchants() }
+    val picked = merchants.firstOrNull { it.key == merchant }
+    val shown = remember(inMonth, showOthers, picked) {
+        when {
+            picked != null -> inMonth.filter { it.txn?.type == TxnType.DEBIT && it.isMerchant(picked.key) }
+            showOthers -> inMonth
+            else -> inMonth.filter { it.txn != null }
+        }
+    }
     val byDay = remember(shown) { shown.groupBy { localDate(it.sms.date) } }
     val senders = remember(state.senders, state.tags, categoryIds) { state.sendersFor(categoryIds) }
     val sources = remember(state.senders, state.tags, state.cardNames, categoryIds) { state.sourcesFor(categoryIds) }
@@ -168,13 +179,27 @@ fun CategoryScreen(
             if (trend.points.any { it.amount > 0 }) {
                 item { TrendCard(trend) }
             }
+            if (merchants.isNotEmpty()) {
+                item {
+                    MerchantsCard(merchants, picked?.key) { k -> merchant = if (merchant == k) null else k }
+                }
+            }
             item {
                 Row(
                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(selected = !showOthers, onClick = { showOthers = false }, label = { Text("Transactions") })
-                    FilterChip(selected = showOthers, onClick = { showOthers = true }, label = { Text("All messages") })
+                    if (picked != null) {
+                        FilterChip(
+                            selected = true,
+                            onClick = { merchant = null },
+                            label = { Text("Spent at ${picked.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Show all", modifier = Modifier.size(18.dp)) },
+                        )
+                    } else {
+                        FilterChip(selected = !showOthers, onClick = { showOthers = false }, label = { Text("Transactions") })
+                        FilterChip(selected = showOthers, onClick = { showOthers = true }, label = { Text("All messages") })
+                    }
                 }
             }
             if (state.loading) {

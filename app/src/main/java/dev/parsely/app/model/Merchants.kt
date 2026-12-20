@@ -1,0 +1,84 @@
+package dev.parsely.app.model
+
+import dev.parsely.app.parse.TxnType
+
+/**
+ * Merchant names as banks write them vary: "SWIGGY", "Swiggy Ltd", "PAYU*SWIGGY". [Merchants.key]
+ * reduces a name to the words that tell merchants apart, so those read as one.
+ */
+object Merchants {
+    // Company suffixes, payment gateways and filler that say nothing about who was paid.
+    private val noise = setOf(
+        "pvt", "private", "ltd", "limited", "llp", "inc", "corp", "co", "company", "india", "in", "com", "www",
+        "the", "and", "of", "upi", "payu", "razorpay", "rzp", "billdesk", "ccavenue", "cashfree", "pg", "ecom", "pos",
+    )
+
+    /**
+     * The words of [name] that identify the merchant, lowercased; empty if none do. For a UPI ID
+     * ("swiggy@icici") only the part before the @ counts, since the bank after it varies.
+     */
+    fun key(name: String): String =
+        name.lowercase().replace(Regex("""@[a-z0-9.]+"""), " ").split(Regex("""[^a-z0-9]+"""))
+            .filter { it.isNotEmpty() && it !in noise && !it.all(Char::isDigit) }
+            .joinToString(" ")
+
+    /**
+     * Maps each key to the one it is grouped under: a key that starts with another's words
+     * goes under the shorter ("swiggy instamart" under "swiggy").
+     */
+    fun groups(keys: Collection<String>): Map<String, String> {
+        val sorted = keys.filter { it.isNotEmpty() }.distinct().sortedBy { it.length }
+        val out = HashMap<String, String>()
+        for (k in sorted) {
+            out[k] = sorted.firstOrNull { it.length < k.length && k.startsWith("$it ") }?.let { out[it] } ?: k
+        }
+        return out
+    }
+}
+
+/** A merchant's debits in a list of entries. */
+data class MerchantTotal(
+    /** See [Merchants.key]. */
+    val key: String,
+    /** The name as messages write it most often. */
+    val name: String,
+    val amount: Double,
+    val currency: String,
+    val count: Int,
+)
+
+/**
+ * Money spent per merchant, most first, in the currency spent most. Transfers between two accounts
+ * that are both in the list are left out, as in [totals]; so are debits that name no merchant.
+ */
+fun List<Entry>.topMerchants(): List<MerchantTotal> {
+    val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
+    val debits = filter { e ->
+        val t = e.txn
+        t != null && t.type == TxnType.DEBIT && !t.counterparty.isNullOrBlank() &&
+            !(e.transferWith != null && e.transferWith in ids)
+    }
+    val currency = debits.groupBy { it.txn!!.currency }.maxByOrNull { (_, es) -> es.sumOf { it.txn!!.amount } }?.key
+        ?: return emptyList()
+    val inCurrency = debits.filter { it.txn!!.currency == currency }
+    val groups = Merchants.groups(inCurrency.map { Merchants.key(it.txn!!.counterparty!!) })
+    return inCurrency.groupBy { groups[Merchants.key(it.txn!!.counterparty!!)] ?: "" }
+        .filterKeys { it.isNotEmpty() }
+        .map { (key, es) ->
+            MerchantTotal(
+                key = key,
+                name = es.groupingBy { it.txn!!.counterparty!!.trim() }.eachCount().maxByOrNull { it.value }!!.key,
+                amount = es.sumOf { it.txn!!.amount },
+                currency = currency,
+                count = es.size,
+            )
+        }
+        .sortedByDescending { it.amount }
+}
+
+/** Whether [e] is a transaction with the merchant grouped under [key] by [topMerchants]. */
+fun Entry.isMerchant(key: String): Boolean {
+    val name = txn?.counterparty ?: return false
+    val k = Merchants.key(name)
+    return k == key || k.startsWith("$key ")
+}
