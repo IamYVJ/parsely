@@ -289,16 +289,7 @@ private fun Summary(
 ) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Row(Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text("Spent", style = MaterialTheme.typography.labelMedium)
-                    Text(moneyMap(totals.spent), style = MaterialTheme.typography.titleLarge, color = debitColor())
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Received", style = MaterialTheme.typography.labelMedium)
-                    Text(moneyMap(totals.received), style = MaterialTheme.typography.titleLarge, color = creditColor())
-                }
-            }
+            SpentReceived(totals, MaterialTheme.typography.titleLarge)
             available?.let {
                 Spacer(Modifier.height(4.dp))
                 Text("Available ${money(it.amount, it.currency)}", style = MaterialTheme.typography.bodyMedium)
@@ -333,12 +324,14 @@ private fun Summary(
                                 )
                             }
                         }
-                        if (t.spent.isNotEmpty()) {
-                            Text("−" + moneyMap(t.spent), color = debitColor(), style = MaterialTheme.typography.bodyMedium)
-                        }
-                        if (t.received.isNotEmpty()) {
-                            Spacer(Modifier.size(12.dp))
-                            Text("+" + moneyMap(t.received), color = creditColor(), style = MaterialTheme.typography.bodyMedium)
+                        // Stacked, so big amounts leave the card's name its width.
+                        Column(horizontalAlignment = Alignment.End) {
+                            if (t.spent.isNotEmpty()) {
+                                Text("−" + moneyMap(t.spent), color = debitColor(), style = MaterialTheme.typography.bodyMedium)
+                            }
+                            if (t.received.isNotEmpty()) {
+                                Text("+" + moneyMap(t.received), color = creditColor(), style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }

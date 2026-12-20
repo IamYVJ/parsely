@@ -135,16 +135,7 @@ private fun CombinedCard(state: UiState, onToggle: (String) -> Unit, onOpen: () 
             }
             if (ids.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth()) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Spent", style = MaterialTheme.typography.labelMedium)
-                        Text(moneyMap(totals.spent), style = MaterialTheme.typography.titleMedium, color = debitColor())
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("Received", style = MaterialTheme.typography.labelMedium)
-                        Text(moneyMap(totals.received), style = MaterialTheme.typography.titleMedium, color = creditColor())
-                    }
-                }
+                SpentReceived(totals, MaterialTheme.typography.titleMedium)
                 if (totals.moved.isNotEmpty()) {
                     Text(
                         "Leaves out ${moneyMap(totals.moved)} moved between them",
@@ -215,16 +206,7 @@ private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text("Spent", style = MaterialTheme.typography.labelMedium)
-                    Text(moneyMap(totals.spent), style = MaterialTheme.typography.titleMedium, color = debitColor())
-                }
-                Column(Modifier.weight(1f)) {
-                    Text("Received", style = MaterialTheme.typography.labelMedium)
-                    Text(moneyMap(totals.received), style = MaterialTheme.typography.titleMedium, color = creditColor())
-                }
-            }
+            SpentReceived(totals, MaterialTheme.typography.titleMedium)
             if (last?.txn != null) {
                 Spacer(Modifier.height(12.dp))
                 val t = last.txn
