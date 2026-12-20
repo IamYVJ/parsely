@@ -30,6 +30,9 @@ object Merchants {
     fun isUnder(k: String, key: String): Boolean =
         k == key || k.startsWith("$key ") || (k.replace(" ", "") == key.replace(" ", ""))
 
+    /** Whether keys [a] and [b] name one merchant, either way round; see [isUnder]. */
+    fun same(a: String, b: String): Boolean = isUnder(a, b) || isUnder(b, a)
+
     /** Maps each key to the one it is grouped under: the shortest key it [isUnder]. */
     fun groups(keys: Collection<String>): Map<String, String> {
         val sorted = keys.filter { it.isNotEmpty() }.distinct().sortedWith(compareBy({ it.length }, { it }))
@@ -55,34 +58,53 @@ data class MerchantTotal(
 /**
  * Money spent per merchant, most first, in the currency spent most. Transfers between two accounts
  * that are both in the list are left out, as in [totals]; so are debits that name no merchant.
+ * Refunds matched to a purchase are taken off its merchant; a merchant refunded in full drops out.
  */
 fun List<Entry>.topMerchants(): List<MerchantTotal> {
-    val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
-    val debits = filter { e ->
-        val t = e.txn
-        t != null && t.type == TxnType.DEBIT && !t.counterparty.isNullOrBlank() &&
-            !(e.transferWith != null && e.transferWith in ids)
-    }
-    val currency = debits.groupBy { it.txn!!.currency }.maxByOrNull { (_, es) -> es.sumOf { it.txn!!.amount } }?.key
-        ?: return emptyList()
-    val inCurrency = debits.filter { it.txn!!.currency == currency }
-    val groups = Merchants.groups(inCurrency.map { Merchants.key(it.txn!!.counterparty!!) })
-    return inCurrency.groupBy { groups[Merchants.key(it.txn!!.counterparty!!)] ?: "" }
+    val spending = spending { it.spendName?.takeIf { n -> n.isNotBlank() } != null }
+    val currency = spending.currency ?: return emptyList()
+    val inCurrency = spending.entries.filter { it.txn!!.currency == currency }
+    val groups = Merchants.groups(inCurrency.map { Merchants.key(it.spendName!!) })
+    return inCurrency.groupBy { groups[Merchants.key(it.spendName!!)] ?: "" }
         .filterKeys { it.isNotEmpty() }
-        .map { (key, es) ->
+        .mapNotNull { (key, es) ->
+            val debits = es.filter { it.txn!!.type == TxnType.DEBIT }
+            val amount = es.sumOf { it.signedSpend }
+            if (debits.isEmpty() || amount < 0.5) return@mapNotNull null
             MerchantTotal(
                 key = key,
-                name = es.groupingBy { it.txn!!.counterparty!!.trim() }.eachCount().maxByOrNull { it.value }!!.key,
-                amount = es.sumOf { it.txn!!.amount },
+                name = debits.groupingBy { it.txn!!.counterparty!!.trim() }.eachCount().maxByOrNull { it.value }!!.key,
+                amount = amount,
                 currency = currency,
-                count = es.size,
+                count = debits.size,
             )
         }
         .sortedByDescending { it.amount }
 }
 
-/** Whether [e] is a transaction with the merchant grouped under [key] by [topMerchants]. */
+/** A debit's amount, or a matched refund's as a negative; see [spending]. */
+internal val Entry.signedSpend: Double get() = if (txn!!.type == TxnType.DEBIT) txn.amount else -txn.amount
+
+/** Debits and matched refunds that pass [keep], and the currency spent most in them. */
+internal class Spending(val entries: List<Entry>, val currency: String?)
+
+/**
+ * The debits and matched refunds in this list that pass [keep], leaving out transfers between two
+ * accounts that are both in the list, as [totals] does.
+ */
+internal fun List<Entry>.spending(keep: (Entry) -> Boolean = { true }): Spending {
+    val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
+    val list = filter { e ->
+        val t = e.txn
+        t != null && (t.type == TxnType.DEBIT || e.isMatchedRefund) &&
+            !(e.transferWith != null && e.transferWith in ids) && keep(e)
+    }
+    val currency = list.groupBy { it.txn!!.currency }.maxByOrNull { (_, es) -> es.sumOf { it.signedSpend } }?.key
+    return Spending(list, currency)
+}
+
+/** Whether [e] is a transaction with the merchant grouped under [key] by [topMerchants], or a refund of one. */
 fun Entry.isMerchant(key: String): Boolean {
-    val name = txn?.counterparty ?: return false
+    val name = spendName ?: return false
     return Merchants.isUnder(Merchants.key(name), key)
 }

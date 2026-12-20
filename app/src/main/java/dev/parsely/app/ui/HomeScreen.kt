@@ -173,6 +173,7 @@ private fun CombinedCard(state: UiState, onToggle: (String) -> Unit, onOpen: () 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                RefundedNote(totals)
             }
         }
     }

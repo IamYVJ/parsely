@@ -123,7 +123,7 @@ fun CategoryScreen(
     val picked = merchants.firstOrNull { it.key == merchant }
     val shown = remember(inMonth, showOthers, picked) {
         when {
-            picked != null -> inMonth.filter { it.txn?.type == TxnType.DEBIT && it.isMerchant(picked.key) }
+            picked != null -> inMonth.filter { (it.txn?.type == TxnType.DEBIT || it.isMatchedRefund) && it.isMerchant(picked.key) }
             showOthers -> inMonth
             else -> inMonth.filter { it.txn != null }
         }
@@ -365,6 +365,7 @@ private fun Summary(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            RefundedNote(totals)
             if (byCard.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text("By card", style = MaterialTheme.typography.labelMedium)
@@ -467,7 +468,11 @@ internal fun EntryRow(
             Column(Modifier.weight(1f)) {
                 if (t != null) {
                     Text(
-                        t.counterparty ?: if (t.type == TxnType.DEBIT) "Debit" else "Credit",
+                        t.counterparty ?: when {
+                            t.type == TxnType.DEBIT -> "Debit"
+                            t.refund -> entry.refundOf?.merchant ?: "Refund"
+                            else -> "Credit"
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -478,6 +483,7 @@ internal fun EntryRow(
                             cardName,
                             entry.senderKey,
                             if (entry.transferWith != null) "Between your accounts" else null,
+                            refundNote(entry),
                             label,
                             extra,
                         ).joinToString(" · "),
@@ -535,4 +541,24 @@ internal fun EntryRow(
             }
         }
     }
+}
+
+/** What a row says about refunds: on a refund, the purchase it is for; on a purchase, how much came back. */
+internal fun refundNote(entry: Entry): String? {
+    val t = entry.txn ?: return null
+    entry.refundOf?.let { return "Refund of ${shortDate(localDate(it.date))} purchase" }
+    if (t.refund) return "Refund"
+    if (entry.refunded <= 0.0) return null
+    return if (entry.refunded >= t.amount - 0.5) "Refunded" else "${money(entry.refunded, t.currency)} refunded"
+}
+
+/** Says that Spent is after refunds, when any were taken off. */
+@Composable
+internal fun RefundedNote(totals: Totals) {
+    if (totals.refunded.isEmpty()) return
+    Text(
+        "Spent is after ${moneyMap(totals.refunded)} of refunds",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

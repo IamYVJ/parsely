@@ -1,9 +1,13 @@
 package dev.parsely.eval
 
+import dev.parsely.app.model.Merchants
 import dev.parsely.app.parse.BillParser
+import dev.parsely.app.parse.RefundCandidate
+import dev.parsely.app.parse.Refunds
 import dev.parsely.app.parse.SenderKey
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransactionParser
+import dev.parsely.app.parse.TxnType
 import java.io.File
 
 /**
@@ -61,6 +65,7 @@ fun main(args: Array<String>) {
     val groups = LinkedHashMap<String, Group>()
     val counts = sortedMapOf<String, Int>()
     fun count(k: String) { counts[k] = (counts[k] ?: 0) + 1 }
+    val candidates = ArrayList<RefundCandidate>()
 
     input.forEachLine(Charsets.UTF_8) { line ->
         val cols = line.split('\t', limit = 3)
@@ -80,6 +85,12 @@ fun main(args: Array<String>) {
         }
 
         if (txn == null && error == null) countBill(body, sender, ::count)
+        if (txn != null) {
+            candidates += RefundCandidate(
+                candidates.size.toLong(), sender, cols[1].trim().toLongOrNull() ?: 0L, txn.type, txn.amount, txn.currency,
+                txn.account?.let { "$sender|$it" }, txn.counterparty?.let { Merchants.key(it) }?.ifEmpty { null }, txn.refund,
+            )
+        }
 
         val outcome = when {
             error != null -> Outcome.ERROR
@@ -105,11 +116,28 @@ fun main(args: Array<String>) {
         }
     }
 
+    countRefunds(candidates, ::count)
+
     val report = File(dir, REPORT_NAME)
     report.writeText(render(counts, groups.values), Charsets.UTF_8)
 
     counts.forEach { (k, v) -> println("$k: $v") }
     println("report: $report")
+}
+
+/** Counts refunds read and matched to a purchase. Counts only: never text or amounts. */
+private fun countRefunds(items: List<RefundCandidate>, count: (String) -> Unit) {
+    val matches = Refunds.match(items, Merchants::same)
+    val byId = items.associateBy { it.id }
+    val withDebits = items.filter { it.type == TxnType.DEBIT }.mapTo(HashSet()) { it.sender }
+    for (r in items) {
+        if (!r.refund) continue
+        count("refunds: read")
+        if (r.sender in withDebits) count("refunds: from a sender with purchases")
+        val d = matches[r.id]?.let { byId[it] } ?: continue
+        count("refunds: matched to a purchase")
+        if (Math.round(r.amount * 100) != Math.round(d.amount * 100)) count("refunds: matched, part of a purchase")
+    }
 }
 
 /** Which number in the message the parser picked, e.g. "number 1 of 4". */

@@ -27,7 +27,26 @@ data class Entry(
     val transferWith: Long? = null,
     /** A credit card bill, for a statement or payment reminder; see [dev.parsely.app.parse.BillParser]. */
     val bill: Bill? = null,
+    /** For a refund, the purchase it gives money back for, when found; see [dev.parsely.app.parse.Refunds]. */
+    val refundOf: RefundLink? = null,
+    /** For a purchase, how much of it has been refunded. */
+    val refunded: Double = 0.0,
 )
+
+/** The purchase a refund was matched to. */
+data class RefundLink(
+    val id: Long,
+    /** Epoch millis. */
+    val date: Long,
+    /** The purchase's merchant, as its message names it. */
+    val merchant: String?,
+)
+
+/** Whether this is a refund matched to a purchase: it lowers spending instead of adding to what came in. */
+val Entry.isMatchedRefund: Boolean get() = refundOf != null && txn?.type == TxnType.CREDIT
+
+/** Who the money went to: for a matched refund, the merchant of its purchase. */
+val Entry.spendName: String? get() = refundOf?.merchant ?: txn?.counterparty
 
 data class SenderInfo(
     val key: String,
@@ -101,21 +120,26 @@ data class UiState(
 }
 
 data class Totals(
+    /** Spending, after refunds; never below zero. */
     val spent: Map<String, Double>,
     val received: Map<String, Double>,
     val count: Int,
     /** Money moved between two accounts that are both in the list, left out of spent and received. */
     val moved: Map<String, Double> = emptyMap(),
+    /** Refunds matched to a purchase, taken off [spent] instead of added to [received]. */
+    val refunded: Map<String, Double> = emptyMap(),
 )
 
 /**
  * Spent and received for these entries. A transfer whose two sides are both in the list nets
- * to nothing, so it is left out and reported as [Totals.moved] instead.
+ * to nothing, so it is left out and reported as [Totals.moved] instead. A refund matched to a
+ * purchase lowers spending in the month it arrives, whether or not the purchase is in the list.
  */
 fun List<Entry>.totals(): Totals {
     val spent = HashMap<String, Double>()
     val received = HashMap<String, Double>()
     val moved = HashMap<String, Double>()
+    val refunded = HashMap<String, Double>()
     val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
     var count = 0
     for (e in this) {
@@ -125,8 +149,13 @@ fun List<Entry>.totals(): Totals {
             continue
         }
         count++
-        val bucket = if (t.type == TxnType.DEBIT) spent else received
+        val bucket = when {
+            t.type == TxnType.DEBIT -> spent
+            e.isMatchedRefund -> refunded
+            else -> received
+        }
         bucket[t.currency] = (bucket[t.currency] ?: 0.0) + t.amount
     }
-    return Totals(spent, received, count, moved)
+    for ((currency, amount) in refunded) spent[currency] = maxOf(0.0, (spent[currency] ?: 0.0) - amount)
+    return Totals(spent, received, count, moved, refunded)
 }

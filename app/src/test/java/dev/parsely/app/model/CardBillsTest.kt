@@ -26,11 +26,11 @@ class CardBillsTest {
             bill = Bill(account, total, min, "INR", due),
         )
 
-    private fun credit(day: LocalDate, amount: Double, account: String? = "XX1234", sender: String = "HDFCBK") = Entry(
+    private fun credit(day: LocalDate, amount: Double, account: String? = "XX1234", sender: String = "HDFCBK", refund: Boolean = false) = Entry(
         sms = Sms(nextId++, sender, "credit", at(day)),
         senderKey = sender,
         account = account,
-        txn = Transaction(TxnType.CREDIT, amount, "INR", null, account, null),
+        txn = Transaction(TxnType.CREDIT, amount, "INR", null, account, null, refund = refund),
     )
 
     /** Entries newest first, as the inbox gives them. */
@@ -107,6 +107,15 @@ class CardBillsTest {
             credit(today.minusDays(1), 300.0, account = "XX0003"),
         )
         assertEquals(listOf("HDFCBK|XX0002", "HDFCBK|XX0001", "HDFCBK|XX0003"), s.cardBills(today).map { it.cardKey })
+    }
+
+    @Test fun refundsAreNotPayments() {
+        val s = state(
+            bill(today.minusDays(5), 5000.0, today.plusDays(10)),
+            credit(today.minusDays(3), 800.0, refund = true),
+            credit(today.minusDays(1), 1000.0),
+        )
+        assertEquals(1000.0, s.cardBills(today).single().paid, 0.001)
     }
 
     @Test fun oldBillsAreLeftOut() {

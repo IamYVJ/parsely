@@ -96,6 +96,7 @@ fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions)
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                                RefundedNote(totals)
                             }
                         }
                     }

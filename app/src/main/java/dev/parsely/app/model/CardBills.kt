@@ -65,7 +65,8 @@ fun UiState.cardBills(today: LocalDate): List<CardBill> {
         val onlyCard = cardsBySender[latest.senderKey]?.size == 1
         val paid = entries.filter { e ->
             val t = e.txn ?: return@filter false
-            t.type == TxnType.CREDIT && t.currency == bill.currency && e.sms.date >= since &&
+            // A refund gives back spending; it is not a payment towards the bill.
+            t.type == TxnType.CREDIT && !t.refund && t.currency == bill.currency && e.sms.date >= since &&
                 e.senderKey == latest.senderKey && (e.cardKey() == key || (onlyCard && e.account == null))
         }.sumOf { it.txn!!.amount }
         CardBill(key, bill.copy(dueDate = dueDate, minimumDue = minimum), since, paid)

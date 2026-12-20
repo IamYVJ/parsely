@@ -16,9 +16,8 @@ import dev.parsely.app.parse.BillParser
 import dev.parsely.app.parse.SenderKey
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransactionParser
-import dev.parsely.app.parse.TransferCandidate
-import dev.parsely.app.parse.Transfers
 import dev.parsely.app.model.Entry
+import dev.parsely.app.model.linkEntries
 import dev.parsely.app.model.SenderInfo
 import dev.parsely.app.model.UiState
 import kotlinx.coroutines.Dispatchers
@@ -84,13 +83,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             raw[m.id] = acct
             Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn, bill = bill)
         }
-        val pairs = Transfers.pair(
-            entries.mapNotNull { e ->
-                e.txn?.let { TransferCandidate(e.sms.id, e.sms.date, it.type, it.amount, it.currency, e.account) }
-            },
-        )
-        val paired = if (pairs.isEmpty()) entries else entries.map { e -> pairs[e.sms.id]?.let { e.copy(transferWith = it) } ?: e }
-        return paired to senders(paired, raw, aliases)
+        val linked = linkEntries(entries)
+        return linked to senders(linked, raw, aliases)
     }
 
     private fun senders(entries: List<Entry>, raw: Map<Long, String?>, aliases: Map<String, String>): List<SenderInfo> {

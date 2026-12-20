@@ -13,8 +13,8 @@ fun labelFor(merchantLabels: Map<String, String>, key: String): String? {
     return merchantLabels.entries.filter { Merchants.isUnder(key, it.key) }.maxByOrNull { it.key.length }?.value
 }
 
-/** The merchant key of a transaction, or null when it names none. */
-fun Entry.merchantKey(): String? = txn?.counterparty?.let { Merchants.key(it) }?.takeIf { it.isNotEmpty() }
+/** The merchant key of a transaction (for a matched refund, of its purchase), or null when it names none. */
+fun Entry.merchantKey(): String? = spendName?.let { Merchants.key(it) }?.takeIf { it.isNotEmpty() }
 
 /** The label of [e]'s merchant, if it has one and the label still exists. */
 fun UiState.labelOf(e: Entry): Label? {
@@ -34,18 +34,18 @@ data class LabelTotal(
 
 /**
  * Spending in [entries] per label, most first, with unlabelled spending last. In the currency spent
- * most; transfers between two accounts that are both in [entries] are left out, as in [totals].
+ * most; transfers between two accounts that are both in [entries] are left out, as in [totals], and
+ * refunds matched to a purchase are taken off its merchant's label.
  */
 fun UiState.spendingByLabel(entries: List<Entry>): List<LabelTotal> {
-    val ids = if (entries.any { it.transferWith != null }) entries.mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
-    val debits = entries.filter { e ->
-        e.txn?.type == TxnType.DEBIT && !(e.transferWith != null && e.transferWith in ids)
-    }
-    val currency = debits.groupBy { it.txn!!.currency }.maxByOrNull { (_, es) -> es.sumOf { it.txn!!.amount } }?.key
-        ?: return emptyList()
-    val byLabel = debits.filter { it.txn!!.currency == currency }.groupBy { labelOf(it) }
-    val totals = byLabel.map { (label, es) ->
-        LabelTotal(label, es.sumOf { it.txn!!.amount }, currency, es.size, es.topMerchants())
+    val spending = entries.spending()
+    val currency = spending.currency ?: return emptyList()
+    val byLabel = spending.entries.filter { it.txn!!.currency == currency }.groupBy { labelOf(it) }
+    val totals = byLabel.mapNotNull { (label, es) ->
+        val count = es.count { it.txn!!.type == TxnType.DEBIT }
+        val amount = es.sumOf { it.signedSpend }
+        if (count == 0 && amount <= 0.0) null
+        else LabelTotal(label, maxOf(0.0, amount), currency, count, es.topMerchants())
     }
     return totals.filter { it.label != null }.sortedByDescending { it.amount } + totals.filter { it.label == null }
 }

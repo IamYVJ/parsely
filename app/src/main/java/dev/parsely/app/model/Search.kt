@@ -56,6 +56,7 @@ fun UiState.search(query: String): List<Entry> {
             t.amount,
             listOfNotNull(
                 t.counterparty,
+                e.refundOf?.merchant,
                 e.senderKey,
                 e.account,
                 e.account?.let { cardName(e.senderKey, it) },

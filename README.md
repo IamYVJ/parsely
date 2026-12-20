@@ -56,6 +56,12 @@ Website: https://iamyvj.github.io/parsely/
   The label applies to that merchant on every card and bank. *Spending by label* in Home's menu totals your
   spending per label for a month or all time, with unlabelled merchants last so you can label them from there.
   Transfers between your own accounts are left out.
+- **Refunds**: a refund or reversal is matched to the purchase it gives money back for: an earlier debit on the
+  same card (or from the same sender, when the refund names no card) within 60 days, of the same amount, or part
+  of a larger purchase at the same merchant. A matched refund lowers Spent in the month it arrives rather than
+  adding to Received, and comes off its merchant and label; the purchase shows *Refunded*. A refund with no
+  purchase found (such as a tax refund) stays under Received. Notices that a refund "will be credited" are not
+  counted as refunds, and a refund is never taken for a card bill payment or a transfer.
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
   card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
   `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.
