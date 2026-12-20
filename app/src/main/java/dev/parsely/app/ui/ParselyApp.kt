@@ -47,6 +47,7 @@ sealed interface Screen {
     data class CategoryDetail(val id: String) : Screen
     data object Combined : Screen
     data object Search : Screen
+    data object Labels : Screen
 }
 
 @Composable
@@ -80,6 +81,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
         fun push(s: Screen) = stack.add(s)
         fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
         BackHandler(enabled = stack.size > 1) { pop() }
+        val labelActions = remember(vm) { LabelActions(set = vm::setMerchantLabel, add = vm::addLabelFor) }
 
         when (val screen = stack.last()) {
             Screen.Home -> HomeScreen(
@@ -90,8 +92,16 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onToggleCombined = vm::toggleCombined,
                 onOpenCombined = { push(Screen.Combined) },
                 onSearch = { push(Screen.Search) },
+                onLabels = { push(Screen.Labels) },
             )
-            Screen.Search -> SearchScreen(state = state, onBack = ::pop)
+            Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions)
+            Screen.Labels -> LabelsScreen(
+                state = state,
+                onBack = ::pop,
+                labelActions = labelActions,
+                onRenameLabel = vm::renameLabel,
+                onDeleteLabel = vm::deleteLabel,
+            )
             Screen.Senders -> SendersScreen(
                 state = state,
                 onBack = ::pop,
@@ -109,6 +119,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onSetBudget = {},
                 onAddCategory = vm::addCategory,
                 onSaveSender = vm::saveSender,
+                labelActions = labelActions,
             )
             is Screen.CategoryDetail -> {
                 val category = state.categories.firstOrNull { it.id == screen.id }
@@ -127,6 +138,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                         onSetBudget = { vm.setBudget(category.id, it) },
                         onAddCategory = vm::addCategory,
                         onSaveSender = vm::saveSender,
+                        labelActions = labelActions,
                     )
                 }
             }

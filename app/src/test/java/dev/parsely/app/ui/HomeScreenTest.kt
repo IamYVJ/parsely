@@ -58,6 +58,7 @@ class HomeScreenTest {
                     onToggleCombined = {},
                     onOpenCombined = {},
                     onSearch = {},
+                    onLabels = {},
                 )
             }
         }

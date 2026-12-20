@@ -50,10 +50,14 @@ Website: https://iamyvj.github.io/parsely/
 - **Budgets**: *Set monthly budget* in a category's menu sets a spending limit in rupees. Home and the
   category's month view show a bar of how much is spent, with what is left or how far over it is.
 - **Top merchants**: a category lists where the money went in the month or card shown: spending per merchant,
-  most first. Spellings of one merchant count together (`SWIGGY`, `Swiggy Ltd`, `PAYU*SWIGGY`, `swiggy@icici`).
-  Tap a merchant to see only its transactions.
+  most first. Spellings of one merchant count together (`SWIGGY`, `Swiggy Ltd`, `PAYU*SWIGGY`, `swiggy@icici`,
+  and names spaced differently). Tap a merchant to see only its transactions.
+- **Labels**: give a merchant a label such as *Food* or *Travel* by tapping a transaction and choosing *Label*.
+  The label applies to that merchant on every card and bank. *Spending by label* in Home's menu totals your
+  spending per label for a month or all time, with unlabelled merchants last so you can label them from there.
+  Transfers between your own accounts are left out.
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
-  card, sender, category or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
+  card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
   `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.
 - OTPs, offers, bill reminders and declined transactions are left out of the transaction list.
 

@@ -76,6 +76,7 @@ fun CategoryScreen(
     onSetBudget: (Double?) -> Unit,
     onAddCategory: (name: String) -> Category?,
     onSaveSender: (senderKey: String, edit: SenderEdit, listed: Collection<String>) -> Unit,
+    labelActions: LabelActions,
 ) {
     // Month shown, as "yyyy-MM"; null shows all time.
     var monthKey by rememberSaveable { mutableStateOf<String?>(YearMonth.now().toString()) }
@@ -92,6 +93,7 @@ fun CategoryScreen(
     var expanded by remember { mutableStateOf(setOf<Long>()) }
     // The card whose tag dialog is open from a transaction: sender key and account.
     var cardDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
 
     val all = remember(state.entries, state.tags, categoryIds) { state.entriesFor(categoryIds) }
     // With more than one sender, a card is labelled with its sender too.
@@ -243,6 +245,8 @@ fun CategoryScreen(
                         open = open,
                         onClick = { expanded = if (open) expanded - e.sms.id else expanded + e.sms.id },
                         onCard = if (!cardAction || acct == null) null else { { cardDialog = e.senderKey to acct } },
+                        label = state.labelOf(e)?.name,
+                        onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.txn!!.counterparty!!) } },
                     )
                 }
             }
@@ -266,6 +270,10 @@ fun CategoryScreen(
                 },
             )
         }
+    }
+
+    labelTarget?.let { target ->
+        LabelDialogFor(target, state.labels, state.merchantLabels, labelActions, onDismiss = { labelTarget = null })
     }
 
     if (renaming) {
@@ -298,7 +306,7 @@ fun CategoryScreen(
 }
 
 @Composable
-private fun MonthBar(month: YearMonth?, onChange: (YearMonth?) -> Unit) {
+internal fun MonthBar(month: YearMonth?, onChange: (YearMonth?) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -419,6 +427,10 @@ internal fun EntryRow(
     onCard: (() -> Unit)?,
     extra: String? = null,
     withDate: Boolean = false,
+    /** The merchant's label, shown under it. */
+    label: String? = null,
+    /** Opens the label picker; null when the message names no merchant. */
+    onLabel: (() -> Unit)? = null,
 ) {
     val time = if (withDate) shortDateTime(entry.sms.date) else timeOf(entry.sms.date)
     val t = entry.txn
@@ -466,6 +478,7 @@ internal fun EntryRow(
                             cardName,
                             entry.senderKey,
                             if (entry.transferWith != null) "Between your accounts" else null,
+                            label,
                             extra,
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
@@ -510,6 +523,11 @@ internal fun EntryRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 48.dp),
             )
+        }
+        if (open && onLabel != null && t != null) {
+            TextButton(onClick = onLabel, modifier = Modifier.padding(start = 40.dp)) {
+                Text(if (label == null) "Label ${t.counterparty}" else "Label: $label · change")
+            }
         }
         if (open && onCard != null) {
             TextButton(onClick = onCard, modifier = Modifier.padding(start = 40.dp)) {

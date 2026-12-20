@@ -39,7 +39,7 @@ class SearchScreenTest {
     )
 
     @Test fun findsByMerchantAndAmount() {
-        rule.setContent { MaterialTheme { SearchScreen(state, onBack = {}) } }
+        rule.setContent { MaterialTheme { SearchScreen(state, onBack = {}, labelActions = LabelActions({ _, _ -> }, { _, _ -> })) } }
         rule.onNode(hasSetTextAction()).performTextInput("₹1,299")
         rule.onNodeWithText("Uber").assertExists()
         rule.onNodeWithText("Swiggy").assertDoesNotExist()
@@ -47,7 +47,7 @@ class SearchScreenTest {
     }
 
     @Test fun saysWhenNothingMatches() {
-        rule.setContent { MaterialTheme { SearchScreen(state, onBack = {}) } }
+        rule.setContent { MaterialTheme { SearchScreen(state, onBack = {}, labelActions = LabelActions({ _, _ -> }, { _, _ -> })) } }
         rule.onNode(hasSetTextAction()).performTextInput("zomato")
         rule.onNodeWithText("No transactions match.").assertExists()
     }

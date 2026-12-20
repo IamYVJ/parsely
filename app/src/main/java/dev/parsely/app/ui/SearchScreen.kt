@@ -38,9 +38,10 @@ import dev.parsely.app.model.*
 /** Finds transactions in every category and month by merchant, amount, card or message text. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(state: UiState, onBack: () -> Unit) {
+fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions) {
     var query by rememberSaveable { mutableStateOf("") }
     var expanded by remember { mutableStateOf(setOf<Long>()) }
+    var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
     val results = remember(state.entries, state.tags, state.cardNames, state.categories, query) { state.search(query) }
     val totals = remember(results) { results.totals() }
     val byMonth = remember(results) { results.groupBy { yearMonth(it.sms.date) } }
@@ -118,10 +119,15 @@ fun SearchScreen(state: UiState, onBack: () -> Unit) {
                             onCard = null,
                             extra = state.categoryOf(e)?.let { names[it] },
                             withDate = true,
+                            label = state.labelOf(e)?.name,
+                            onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.txn!!.counterparty!!) } },
                         )
                     }
                 }
             }
         }
+    }
+    labelTarget?.let { target ->
+        LabelDialogFor(target, state.labels, state.merchantLabels, labelActions, onDismiss = { labelTarget = null })
     }
 }

@@ -3,6 +3,7 @@ package dev.parsely.app.model
 import dev.parsely.app.data.AccountInfo
 import dev.parsely.app.data.Cards
 import dev.parsely.app.data.Category
+import dev.parsely.app.data.Label
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Sms
 import dev.parsely.app.data.Tags
@@ -58,6 +59,10 @@ data class UiState(
     val combined: Set<String> = emptySet(),
     /** Category id to its monthly spending limit, in rupees. */
     val budgets: Map<String, Double> = emptyMap(),
+    /** Spending labels, such as "Food". */
+    val labels: List<Label> = emptyList(),
+    /** Merchant key (see [Merchants.key]) to label id. */
+    val merchantLabels: Map<String, String> = emptyMap(),
 ) {
     fun cardName(senderKey: String, account: String): String = Cards.nameOf(cardNames, senderKey, account)
 

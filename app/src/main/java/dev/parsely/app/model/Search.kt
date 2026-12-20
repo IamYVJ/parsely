@@ -5,8 +5,8 @@ import kotlin.math.floor
 /**
  * A search over transactions. Every word in the query must match. A word that reads as an amount
  * ("1299", "₹1,299", "1299.50") matches a transaction of that amount: to the rupee when it has no
- * decimals, exactly when it has. Any word also matches text: the merchant, sender, card, category
- * or the message itself.
+ * decimals, exactly when it has. Any word also matches text: the merchant, sender, card, category,
+ * label or the message itself.
  */
 class SearchQuery(raw: String) {
     private val words: List<Word> = split(raw).map { Word(it.lowercase(), amountOf(it)) }
@@ -60,6 +60,7 @@ fun UiState.search(query: String): List<Entry> {
                 e.account,
                 e.account?.let { cardName(e.senderKey, it) },
                 names[category],
+                labelOf(e)?.name,
                 e.sms.body,
             ),
         )

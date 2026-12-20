@@ -23,14 +23,19 @@ object Merchants {
             .joinToString(" ")
 
     /**
-     * Maps each key to the one it is grouped under: a key that starts with another's words
-     * goes under the shorter ("swiggy instamart" under "swiggy").
+     * Whether merchant key [k] belongs under [key]: the same words, the same letters spaced
+     * differently ("bigbasket", "big basket"), or more words after them
+     * ("swiggy instamart" under "swiggy").
      */
+    fun isUnder(k: String, key: String): Boolean =
+        k == key || k.startsWith("$key ") || (k.replace(" ", "") == key.replace(" ", ""))
+
+    /** Maps each key to the one it is grouped under: the shortest key it [isUnder]. */
     fun groups(keys: Collection<String>): Map<String, String> {
-        val sorted = keys.filter { it.isNotEmpty() }.distinct().sortedBy { it.length }
+        val sorted = keys.filter { it.isNotEmpty() }.distinct().sortedWith(compareBy({ it.length }, { it }))
         val out = HashMap<String, String>()
-        for (k in sorted) {
-            out[k] = sorted.firstOrNull { it.length < k.length && k.startsWith("$it ") }?.let { out[it] } ?: k
+        sorted.forEachIndexed { i, k ->
+            out[k] = (0 until i).firstOrNull { isUnder(k, sorted[it]) }?.let { out[sorted[it]] } ?: k
         }
         return out
     }
@@ -79,6 +84,5 @@ fun List<Entry>.topMerchants(): List<MerchantTotal> {
 /** Whether [e] is a transaction with the merchant grouped under [key] by [topMerchants]. */
 fun Entry.isMerchant(key: String): Boolean {
     val name = txn?.counterparty ?: return false
-    val k = Merchants.key(name)
-    return k == key || k.startsWith("$key ")
+    return Merchants.isUnder(Merchants.key(name), key)
 }

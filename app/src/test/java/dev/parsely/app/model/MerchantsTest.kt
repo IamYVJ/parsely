@@ -29,6 +29,11 @@ class MerchantsTest {
         assertEquals("uber", g["uber"])
     }
 
+    @Test fun keysSpacedDifferentlyAreOneMerchant() {
+        val g = Merchants.groups(listOf("big basket", "bigbasket", "big basket daily"))
+        assertEquals(setOf("bigbasket"), g.values.toSet())
+    }
+
     private var nextId = 1L
     private fun e(merchant: String?, amount: Double, type: TxnType = TxnType.DEBIT, currency: String = "INR", transferWith: Long? = null, id: Long = nextId++) =
         Entry(

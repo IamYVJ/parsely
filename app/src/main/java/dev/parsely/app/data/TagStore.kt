@@ -88,6 +88,46 @@ class TagStore(context: Context) {
         prefs.edit().putString(KEY_KNOWN, JSONArray(known.sorted()).toString()).apply()
     }
 
+    fun labels(): List<Label> {
+        val arr = JSONArray(prefs.getString(KEY_LABELS, "[]"))
+        return (0 until arr.length()).map {
+            val o = arr.getJSONObject(it)
+            Label(o.getString("id"), o.getString("name"))
+        }
+    }
+
+    fun addLabel(name: String): Label {
+        val l = Label(UUID.randomUUID().toString(), name.trim())
+        saveLabels(labels() + l)
+        return l
+    }
+
+    fun renameLabel(id: String, name: String) {
+        saveLabels(labels().map { if (it.id == id) it.copy(name = name.trim()) else it })
+    }
+
+    /** Deletes label [id]; merchants that had it have none. */
+    fun deleteLabel(id: String) {
+        saveLabels(labels().filterNot { it.id == id })
+        putMap(KEY_MERCHANT_LABELS, merchantLabels().filterValues { it != id })
+    }
+
+    /** Merchant key (see dev.parsely.app.model.Merchants) to label id. */
+    fun merchantLabels(): Map<String, String> = map(KEY_MERCHANT_LABELS)
+
+    /** Gives merchant [key] label [labelId], or with null takes its label away. */
+    fun setMerchantLabel(key: String, labelId: String?) {
+        val now = merchantLabels().toMutableMap()
+        if (labelId == null) now.remove(key) else now[key] = labelId
+        putMap(KEY_MERCHANT_LABELS, now)
+    }
+
+    private fun saveLabels(list: List<Label>) {
+        val arr = JSONArray()
+        list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name)) }
+        prefs.edit().putString(KEY_LABELS, arr.toString()).apply()
+    }
+
     private fun map(key: String): Map<String, String> {
         val o = JSONObject(prefs.getString(key, "{}") ?: "{}")
         return o.keys().asSequence().associateWith { o.getString(it) }
@@ -115,5 +155,7 @@ class TagStore(context: Context) {
         const val KEY_KNOWN = "known_cards"
         const val KEY_COMBINED = "combined"
         const val KEY_BUDGETS = "budgets"
+        const val KEY_LABELS = "labels"
+        const val KEY_MERCHANT_LABELS = "merchant_labels"
     }
 }

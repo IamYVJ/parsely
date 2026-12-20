@@ -42,6 +42,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             knownCards = store.knownCards(),
             combined = store.combined(),
             budgets = store.budgets(),
+            labels = store.labels(),
+            merchantLabels = store.merchantLabels(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -146,6 +148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 knownCards = store.knownCards(),
                 combined = store.combined(),
                 budgets = store.budgets(),
+                labels = store.labels(),
+                merchantLabels = store.merchantLabels(),
             )
         }
     }
@@ -153,6 +157,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Sets, or with null removes, the monthly spending limit of [categoryId]. */
     fun setBudget(categoryId: String, amount: Double?) {
         store.setBudget(categoryId, amount)
+        refreshTags()
+    }
+
+    /** Gives merchant [merchantKey] label [labelId], or with null none. */
+    fun setMerchantLabel(merchantKey: String, labelId: String?) {
+        store.setMerchantLabel(merchantKey, labelId)
+        refreshTags()
+    }
+
+    /** Makes a label named [name] and gives it to merchant [merchantKey]. */
+    fun addLabelFor(merchantKey: String, name: String) {
+        if (name.isBlank()) return
+        store.setMerchantLabel(merchantKey, store.addLabel(name).id)
+        refreshTags()
+    }
+
+    fun renameLabel(id: String, name: String) {
+        if (name.isBlank()) return
+        store.renameLabel(id, name)
+        refreshTags()
+    }
+
+    fun deleteLabel(id: String) {
+        store.deleteLabel(id)
         refreshTags()
     }
 
