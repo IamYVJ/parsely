@@ -6,6 +6,7 @@ import dev.parsely.app.data.Category
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Sms
 import dev.parsely.app.data.Tags
+import dev.parsely.app.parse.Bill
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TxnType
 
@@ -23,6 +24,8 @@ data class Entry(
     val txn: Transaction?,
     /** The other side, when this looks like money moved between the user's own accounts; see [Transfers]. */
     val transferWith: Long? = null,
+    /** A credit card bill, for a statement or payment reminder; see [dev.parsely.app.parse.BillParser]. */
+    val bill: Bill? = null,
 )
 
 data class SenderInfo(

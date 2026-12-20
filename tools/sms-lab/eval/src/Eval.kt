@@ -1,5 +1,6 @@
 package dev.parsely.eval
 
+import dev.parsely.app.parse.BillParser
 import dev.parsely.app.parse.SenderKey
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransactionParser
@@ -78,6 +79,8 @@ fun main(args: Array<String>) {
             null
         }
 
+        if (txn == null && error == null) countBill(body, sender, ::count)
+
         val outcome = when {
             error != null -> Outcome.ERROR
             txn == null && moneyRx.containsMatchIn(body) -> Outcome.MISSED
@@ -110,6 +113,27 @@ fun main(args: Array<String>) {
 }
 
 /** Which number in the message the parser picked, e.g. "number 1 of 4". */
+private val dueWordsRx = Regex("(?i)\\b(?:statement|due|payable)\\b")
+
+/** Counts card bills read, and messages that look like one but weren't. Counts only: never text. */
+private fun countBill(body: String, sender: String, count: (String) -> Unit) {
+    val bill = try {
+        BillParser.parse(body, sender)
+    } catch (e: Exception) {
+        count("bills: parser crashed"); return
+    }
+    if (bill == null) {
+        if (body.contains("card", ignoreCase = true) && dueWordsRx.containsMatchIn(body) && moneyRx.containsMatchIn(body)) {
+            count("bills: card dues with money mentioned, not read as a bill")
+        }
+        return
+    }
+    count("bills: read")
+    if (bill.dueDate != null) count("bills: with due date")
+    if (bill.minimumDue != null) count("bills: with minimum due")
+    if (bill.account != null) count("bills: with card number")
+}
+
 private fun position(body: String, value: Double): String {
     val nums = numberRx.findAll(body).mapNotNull { it.value.replace(",", "").toDoubleOrNull() }.toList()
     val i = nums.indexOfFirst { kotlin.math.abs(it - value) < 0.001 }

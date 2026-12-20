@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
@@ -42,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
 import dev.parsely.app.model.*
 import dev.parsely.app.parse.TxnType
+import java.time.LocalDate
 import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,6 +59,7 @@ fun HomeScreen(
     onOpenCombined: () -> Unit,
     onSearch: () -> Unit,
 ) {
+    val bills = remember(state.entries, state.tags, state.categories) { state.cardBills(LocalDate.now()) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -94,6 +99,9 @@ fun HomeScreen(
                 val withNew = state.sendersWithNewCards
                 if (withNew.isNotEmpty()) {
                     item(key = "new-cards") { NewCardsBanner(withNew.map { it.key }, onClick = onTagSenders) }
+                }
+                if (bills.isNotEmpty()) {
+                    item(key = "bills") { BillsCard(state, bills, onOpenCategory) }
                 }
                 item {
                     Text(
@@ -233,6 +241,77 @@ private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/** Each card's latest bill: what is left to pay and by when, or that it is paid. */
+@Composable
+private fun BillsCard(state: UiState, bills: List<CardBill>, onOpenCategory: (String) -> Unit) {
+    val today = LocalDate.now()
+    val withSender = bills.map { it.cardKey.substringBefore('|') }.distinct().size > 1
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text(
+                "Card bills",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            bills.forEach { b ->
+                val category = state.entries.firstOrNull { it.bill != null && it.cardKey() == b.cardKey }
+                    ?.let { state.categoryOf(it) }
+                BillRow(
+                    label = cardLabel(b.cardKey, withSender, state::cardName),
+                    bill = b,
+                    today = today,
+                    onClick = category?.let { { onOpenCategory(it) } },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BillRow(label: String, bill: CardBill, today: LocalDate, onClick: (() -> Unit)?) {
+    val b = bill.bill
+    val days = bill.daysLeft(today)
+    val overdue = !bill.isPaid && days != null && days < 0
+    val due = b.dueDate?.let { d ->
+        when {
+            days == null -> null
+            days < 0 -> "Was due ${shortDate(d)} · ${-days} day${if (days == -1L) "" else "s"} ago"
+            days == 0L -> "Due today"
+            days == 1L -> "Due tomorrow"
+            else -> "Due ${shortDate(d)} · in $days days"
+        }
+    }
+    val detail = when {
+        bill.isPaid -> "Paid" + (b.dueDate?.let { " · was due ${shortDate(it)}" } ?: "")
+        bill.paid > 0 -> listOfNotNull("${money(bill.paid, b.currency)} paid of ${money(b.totalDue, b.currency)}", due).joinToString(" · ")
+        else -> listOfNotNull(due, b.minimumDue?.let { "minimum ${money(it, b.currency)}" }).joinToString(" · ")
+            .ifEmpty { "No due date in the message" }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = onClick != null) { onClick?.invoke() }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        if (bill.isPaid) {
+            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = creditColor(), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(money(b.totalDue, b.currency), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text(money(bill.left, b.currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }

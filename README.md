@@ -43,6 +43,10 @@ Website: https://iamyvj.github.io/parsely/
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
   When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,
   or pick one card to see only its transactions.
+- **Card bills**: statements and payment reminders ("total due, minimum due, due date") for cards in your
+  categories show on Home: what is left to pay and by when. Credits on that card after the bill arrived count as
+  payments, so the bill turns *Paid* once they cover it. A credit that names no card counts when the sender has
+  bills for only one card. Unpaid bills stay for 75 days; paid ones until a week after their due date.
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
   card, sender, category or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
   `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.

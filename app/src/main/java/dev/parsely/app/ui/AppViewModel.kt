@@ -11,6 +11,8 @@ import dev.parsely.app.data.Sms
 import dev.parsely.app.data.SmsRepository
 import dev.parsely.app.data.TagStore
 import dev.parsely.app.data.Tags
+import dev.parsely.app.parse.Bill
+import dev.parsely.app.parse.BillParser
 import dev.parsely.app.parse.SenderKey
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransactionParser
@@ -45,6 +47,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // Parsing is the slow part, so each message is parsed once.
     private val parsed = HashMap<Long, Transaction?>()
+    private val bills = HashMap<Long, Bill?>()
     private var inbox: List<Sms> = emptyList()
 
     fun load() {
@@ -70,9 +73,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (parsed.containsKey(m.id)) parsed[m.id]
                 else TransactionParser.parse(m.body, key).also { parsed[m.id] = it }
             }
-            val acct = txn?.account ?: TransactionParser.accountOf(m.body, key)
+            val bill = if (txn != null) null else synchronized(bills) {
+                if (bills.containsKey(m.id)) bills[m.id]
+                else BillParser.parse(m.body, key, m.date).also { bills[m.id] = it }
+            }
+            val acct = txn?.account ?: bill?.account ?: TransactionParser.accountOf(m.body, key)
             raw[m.id] = acct
-            Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn)
+            Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn, bill = bill)
         }
         val pairs = Transfers.pair(
             entries.mapNotNull { e ->
