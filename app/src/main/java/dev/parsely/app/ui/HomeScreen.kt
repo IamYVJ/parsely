@@ -137,7 +137,7 @@ private fun CombinedCard(state: UiState, onToggle: (String) -> Unit, onOpen: () 
             Text("Combined", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 if (ids.isEmpty()) "Pick categories to see them added together."
-                else "${ids.size} categories · ${totals.count} transaction${if (totals.count == 1) "" else "s"} this month",
+                else "${ids.size} categor${if (ids.size == 1) "y" else "ies"} · ${totals.count} transaction${if (totals.count == 1) "" else "s"} this month",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
