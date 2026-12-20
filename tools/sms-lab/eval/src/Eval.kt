@@ -72,7 +72,7 @@ fun main(args: Array<String>) {
         val sender = SenderKey.of(address)
         var error: String? = null
         val txn: Transaction? = try {
-            TransactionParser.parse(body)
+            TransactionParser.parse(body, sender)
         } catch (e: Exception) {
             error = e.javaClass.simpleName // never the message: it can quote the SMS
             null

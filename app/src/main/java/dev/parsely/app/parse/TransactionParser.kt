@@ -113,7 +113,7 @@ object TransactionParser {
     // "a/c linked to VPA" name the other party.
     private val ownVpaRx = Regex("""(?i)\byour\s+(?:upi\s+)?(?:vpa|upi\s+id)\s*[:\-]?\s*([a-z0-9.\-_]+@[a-z]+)\b(?!\.[a-z])""")
 
-    fun parse(body: String): Transaction? {
+    fun parse(body: String, senderKey: String? = null): Transaction? {
         val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
         if (ignoreRx.containsMatchIn(text)) return null
         if (promoRx.containsMatchIn(text) && !landedRx.containsMatchIn(text)) return null
@@ -152,7 +152,7 @@ object TransactionParser {
             currency = txnAmount.currency,
             // A card bill payment has no merchant; any "for ..." in it is boilerplate.
             counterparty = if (cardPayment) null else counterparty(text, type),
-            account = accountOf(text),
+            account = accountOf(text, senderKey),
             balance = balance,
         )
     }
@@ -226,13 +226,29 @@ object TransactionParser {
      * The masked account or card a message is about, e.g. "XX1234", for any message.
      * Failing that, the user's own UPI ID when the message names it, e.g. "abc@okhdfc".
      */
-    fun accountOf(body: String): String? {
+    /**
+     * The user's card or account named in [body]. With [senderKey] from a bank, a number
+     * right after another bank's name is skipped: in "your NEFT ... credited to the HDFC A/c
+     * XX1234" from HSBC, that account is the payee's.
+     */
+    fun accountOf(body: String, senderKey: String? = null): String? {
         val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ")
-        accountRx.find(text)?.let { return "XX" + it.groupValues[2].takeLast(4) }
-        endingRx.find(text)?.let { return "XX" + it.groupValues[1].takeLast(4) }
+        val bank = senderKey?.let { Banks.ofSender(it) }
+        fun isOthers(start: Int): Boolean {
+            if (bank == null) return false
+            val named = Banks.lastNamedIn(text.substring(maxOf(0, start - OTHER_BANK_WINDOW), start)) ?: return false
+            return named != bank
+        }
+        accountRx.findAll(text).firstOrNull { !isOthers(it.range.first) }
+            ?.let { return "XX" + it.groupValues[2].takeLast(4) }
+        endingRx.findAll(text).firstOrNull { !isOthers(it.range.first) }
+            ?.let { return "XX" + it.groupValues[1].takeLast(4) }
         ownVpaRx.find(text)?.let { return it.groupValues[1].lowercase() }
         return null
     }
+
+    // How far before a card or account number to look for a bank's name ("the HDFC Bank ").
+    private const val OTHER_BANK_WINDOW = 20
 
     private fun firstIndex(lower: String, words: List<String>): Int {
         var best = -1

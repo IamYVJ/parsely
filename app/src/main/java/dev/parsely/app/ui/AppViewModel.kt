@@ -65,12 +65,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Raw card per message, before merges.
         val raw = HashMap<Long, String?>()
         val entries = inbox.map { m ->
+            val key = SenderKey.of(m.address)
             val txn = synchronized(parsed) {
                 if (parsed.containsKey(m.id)) parsed[m.id]
-                else TransactionParser.parse(m.body).also { parsed[m.id] = it }
+                else TransactionParser.parse(m.body, key).also { parsed[m.id] = it }
             }
-            val key = SenderKey.of(m.address)
-            val acct = txn?.account ?: TransactionParser.accountOf(m.body)
+            val acct = txn?.account ?: TransactionParser.accountOf(m.body, key)
             raw[m.id] = acct
             Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn)
         }

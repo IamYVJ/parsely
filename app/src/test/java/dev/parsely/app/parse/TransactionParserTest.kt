@@ -231,6 +231,23 @@ class TransactionParserTest {
         assertEquals("XX4321", TransactionParser.accountOf("INR 450.00 is spent on your BOBCARD ending 4321 at SHOP"))
     }
 
+    @Test fun anotherBanksAccountIsThePayeeNotTheUser() {
+        val neft = "HSBC: Dear HSBC Customer, your NEFT transaction with reference number HSBCN12345678901 " +
+            "for INR 5,000.00 has been credited to the HDFC A/c XXXXXXXXXX1234 of RAVI KUMAR on 01-12-2026 at 10:00:00 ."
+        assertNull(TransactionParser.parse(neft, "HSBCIN")!!.account)
+        // Without a sender there is nothing to compare, so the old reading stays.
+        assertEquals("XX1234", TransactionParser.accountOf(neft))
+    }
+
+    @Test fun ownBankAccountIsKeptAndFirstOwnNumberWins() {
+        assertEquals("XX9876", TransactionParser.accountOf("Sent Rs.100.00 From HDFC Bank A/C *9876 To ICICI Bank A/c XX5555", "HDFCBK"))
+        assertEquals("XX5555", TransactionParser.accountOf("Rs 900 sent from your HDFC A/c XX1111 to your ICICI Bank A/c XX5555", "ICICIB"))
+    }
+
+    @Test fun walletsMayNameAnyBanksCard() {
+        assertEquals("XX4321", TransactionParser.accountOf("Payment of Rs 1200.00 is due today on your Axis Bank Credit Card ending 4321.", "IPAYTM"))
+    }
+
     @Test fun ownUpiIdIsTheAccountWhenNoCardIsNamed() {
         assertEquals("abc@okhdfc", TransactionParser.accountOf("Rs 250 debited via UPI from your VPA abc@okhdfc to swiggy@icici on 05-12"))
     }
