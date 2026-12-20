@@ -4,7 +4,8 @@ An Android app that reads your SMS and sorts bank and card messages into categor
 Tag a sender (for example `HSBCIN`) as **HSBC Credit Card**, and that category shows only its
 transactions: credit or debit, amount, merchant or place, account, and time, with monthly totals.
 
-Everything stays on the phone. The app only asks for `READ_SMS` and has no internet permission.
+Everything stays on the phone. The app only asks for `READ_SMS` and has no internet permission. The only way data
+leaves is a CSV export that you share yourself.
 
 ## Install
 
@@ -66,6 +67,11 @@ Website: https://iamyvj.github.io/parsely/
   (25 to 35 days apart, at least three in a row, within 10% of the last amount), with when the next charge is
   expected and the monthly total. Frequent orders from one shop don't count. A plan with no charge for more than
   10 days past its expected date moves to *May have stopped*, and drops out four months later.
+- **Export to CSV**: a category's menu shares the transactions shown (the month or all time, the card picked and
+  the merchant picked) as a CSV file, through Android's share sheet, so you choose where it goes. Columns: date,
+  time, type, amount, currency, merchant, card, sender, category, label and a note for transfers and refunds.
+  Cells that a spreadsheet would run as a formula are written as text. The file is kept in the app's cache, and
+  each export replaces the last.
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
   card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
   `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.

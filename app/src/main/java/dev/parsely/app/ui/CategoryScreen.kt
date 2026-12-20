@@ -50,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,6 +88,7 @@ fun CategoryScreen(
     // Card or account shown; null shows them together.
     var selectedCard by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var budgeting by remember { mutableStateOf(false) }
@@ -140,10 +142,19 @@ fun CategoryScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    // The combined view has nothing to rename or delete.
-                    if (category != null) {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Export to CSV") },
+                            enabled = shown.any { it.txn != null },
+                            onClick = {
+                                menu = false
+                                val period = month?.let { monthLabel(it) } ?: "all time"
+                                shareCsv(context, exportName(category?.name ?: "Combined", period), state.toCsv(shown))
+                            },
+                        )
+                        // The combined view has nothing to rename or delete.
+                        if (category != null) {
                             DropdownMenuItem(text = { Text("Tag senders") }, onClick = { menu = false; onManageSenders() })
                             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
                             DropdownMenuItem(
