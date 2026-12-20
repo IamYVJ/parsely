@@ -109,6 +109,8 @@ class ModelTest {
         assertEquals(Money(9000.0, "INR"), lines[0].available)
         assertEquals(Money(1000.0, "INR"), all.latestAvailable("HDFCBK|XX2"))
         assertNull(all.latestAvailable("HDFCBK|XX3"))
+        // Messages naming no card may come from any account, so no single balance is shown.
+        assertNull((all + e("HDFCBK", null, TxnType.DEBIT, 10.0, balance = 500.0)).latestAvailable("HDFCBK|"))
     }
 
     @Test fun monthlySpentCoversTheWindow() {

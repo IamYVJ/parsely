@@ -33,9 +33,13 @@ fun List<Entry>.cardKeys(): List<String> =
     filter { it.txn != null }.groupingBy { it.cardKey() }.eachCount()
         .entries.sortedByDescending { it.value }.map { it.key }
 
-/** The latest balance or limit reported for card [key]. Entries are newest first. */
+/**
+ * The latest balance or limit reported for card [key]. Entries are newest first.
+ * None for messages that name no card: their balances may be from different accounts.
+ */
 fun List<Entry>.latestAvailable(key: String): Money? =
-    firstOrNull { it.cardKey() == key && it.txn?.balance != null }?.txn?.let { Money(it.balance!!, it.currency) }
+    firstOrNull { it.account != null && it.cardKey() == key && it.txn?.balance != null }
+        ?.txn?.let { Money(it.balance!!, it.currency) }
 
 /**
  * "By card" lines for [cards]: totals from [period] (e.g. one month), latest available amount from
