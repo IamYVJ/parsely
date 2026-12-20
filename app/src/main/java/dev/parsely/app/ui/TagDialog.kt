@@ -187,15 +187,13 @@ internal fun TagDialog(
                     }
                 }
                 if (split) {
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Everything else", style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                "Other cards, and messages that name none",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp, horizontal = 4.dp)) {
+                        Text("Everything else", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Other cards, and messages that name none",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         PickerChip(
                             Picker(
                                 selectedName = nameOf(edit.whole),
@@ -335,8 +333,9 @@ private fun CardRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // On its own line, so a long category name never squeezes the card's details.
+            picker?.let { PickerChip(it) }
         }
-        picker?.let { PickerChip(it) }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Card options for $account") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -360,7 +359,7 @@ private fun PickerChip(p: Picker) {
             onClick = { open = true },
             label = { Text(p.selectedName ?: p.emptyLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) },
-            modifier = Modifier.widthIn(max = 150.dp),
+            modifier = Modifier.widthIn(max = 240.dp),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(p.emptyLabel) }, onClick = { open = false; p.onPick(null) })
