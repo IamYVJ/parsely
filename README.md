@@ -10,7 +10,7 @@ Everything stays on the phone. The app only asks for `READ_SMS` and has no inter
 
 Website: https://iamyvj.github.io/parsely/
 
-1. Download `parsely-0.2.0.apk` from the [latest release](../../releases/latest) on your phone.
+1. Download `parsely-0.3.0.apk` from the [latest release](../../releases/latest) on your phone.
 2. Open it and allow installing from that source. Google Play Protect may warn because the app reads SMS
    and is not from the Play Store; choose **Install anyway**.
 3. Open Parsely and allow SMS access.
