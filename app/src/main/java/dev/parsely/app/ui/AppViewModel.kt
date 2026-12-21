@@ -19,6 +19,7 @@ import dev.parsely.app.parse.TransactionParser
 import dev.parsely.app.model.Entry
 import dev.parsely.app.model.linkEntries
 import dev.parsely.app.model.SenderInfo
+import dev.parsely.app.model.SuggestionGroup
 import dev.parsely.app.model.UiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +44,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             budgets = store.budgets(),
             labels = store.labels(),
             merchantLabels = store.merchantLabels(),
+            dismissedSuggestions = store.dismissedSuggestions(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -132,6 +134,46 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (mergesChanged) viewModelScope.launch { rebuild() }
     }
 
+    /**
+     * Tags every sender of [groups] with its suggested category, making any new one (or reusing a
+     * category of that name). Returns what [undo] needs to put things back as they were.
+     */
+    fun acceptSuggestions(groups: List<SuggestionGroup>): Map<String, String?> {
+        val before = store.taggingSnapshot()
+        val senders = _state.value.senders.associateBy { it.key }
+        for (g in groups) {
+            val id = g.categoryId ?: g.newName?.let { name ->
+                store.categories().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }?.id
+                    ?: store.addCategory(name).id
+            } ?: continue
+            for (key in g.senderKeys) {
+                val s = senders[key] ?: continue
+                // Starts from what is saved, so card names and merges stay.
+                store.saveSender(key, _state.value.editFor(key).copy(whole = id), s.accounts.map { it.account })
+            }
+        }
+        refreshTags()
+        return before
+    }
+
+    fun undoSuggestions(snapshot: Map<String, String?>) {
+        store.restoreTagging(snapshot)
+        refreshTags()
+    }
+
+    /** Hides [groups] for good; returns what [undoDismiss] needs to bring them back. */
+    fun dismissSuggestions(groups: List<SuggestionGroup>): Set<String> {
+        val before = store.dismissedSuggestions()
+        store.dismissSuggestions(groups.flatMap { g -> g.items.map { it.dismissKey } })
+        refreshTags()
+        return before
+    }
+
+    fun undoDismiss(before: Set<String>) {
+        store.setDismissedSuggestions(before)
+        refreshTags()
+    }
+
     private fun refreshTags() {
         _state.update {
             it.copy(
@@ -144,6 +186,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 budgets = store.budgets(),
                 labels = store.labels(),
                 merchantLabels = store.merchantLabels(),
+                dismissedSuggestions = store.dismissedSuggestions(),
             )
         }
     }

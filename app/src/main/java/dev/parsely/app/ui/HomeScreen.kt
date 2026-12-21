@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreVert
@@ -68,9 +69,11 @@ fun HomeScreen(
     onLabels: () -> Unit,
     onSubscriptions: () -> Unit,
     lock: LockControl = LockControl(),
+    suggestionActions: SuggestionActions = SuggestionActions(),
 ) {
     var menu by remember { mutableStateOf(false) }
     val bills = remember(state.entries, state.tags, state.categories) { state.cardBills(LocalDate.now()) }
+    val suggestions = rememberSuggestions(state)
     Scaffold(
         topBar = {
             TopAppBar(
@@ -111,7 +114,7 @@ fun HomeScreen(
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            state.categories.isEmpty() -> EmptyHome(Modifier.padding(padding))
+            state.categories.isEmpty() -> EmptyHome(state, suggestions, suggestionActions, Modifier.padding(padding))
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
@@ -122,6 +125,9 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (suggestions.isNotEmpty()) {
+                    item(key = "suggestions") { SuggestionsCard(state, suggestions, suggestionActions, limit = HOME_SUGGESTIONS) }
+                }
                 val withNew = state.sendersWithNewCards
                 if (withNew.isNotEmpty()) {
                     item(key = "new-cards") { NewCardsBanner(withNew.map { it.key }, onClick = onTagSenders) }
@@ -211,22 +217,30 @@ private fun NewCardsBanner(senderKeys: List<String>, onClick: () -> Unit) {
     }
 }
 
+/** Suggestions shown on Home before "Show n more", so the categories stay near the top. */
+private const val HOME_SUGGESTIONS = 3
+
 @Composable
-private fun EmptyHome(modifier: Modifier) {
+private fun EmptyHome(state: UiState, suggestions: List<SuggestionGroup>, actions: SuggestionActions, modifier: Modifier) {
     Column(
-        modifier = modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text("No categories yet", style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
         Text(
-            "Tap Tag senders, pick a sender such as your bank, and put it in a category like " +
-                "\"HSBC Credit Card\". Its credits and debits will show up here.",
+            if (suggestions.isEmpty()) {
+                "Tap Tag senders, pick a sender such as your bank, and put it in a category like " +
+                    "\"HSBC Credit Card\". Its credits and debits will show up here."
+            } else {
+                "Start with the banks found in your messages, or tap Tag senders to pick senders yourself."
+            },
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
+        if (suggestions.isNotEmpty()) SuggestionsCard(state, suggestions, actions, limit = HOME_SUGGESTIONS)
     }
 }
 
