@@ -1,8 +1,17 @@
 package dev.parsely.eval
 
+import dev.parsely.app.data.Sms
+import dev.parsely.app.model.Entry
+import dev.parsely.app.model.Merchants
+import dev.parsely.app.model.localDate
+import dev.parsely.app.model.subscriptions
+import dev.parsely.app.parse.BillParser
+import dev.parsely.app.parse.RefundCandidate
+import dev.parsely.app.parse.Refunds
 import dev.parsely.app.parse.SenderKey
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransactionParser
+import dev.parsely.app.parse.TxnType
 import java.io.File
 
 /**
@@ -60,6 +69,8 @@ fun main(args: Array<String>) {
     val groups = LinkedHashMap<String, Group>()
     val counts = sortedMapOf<String, Int>()
     fun count(k: String) { counts[k] = (counts[k] ?: 0) + 1 }
+    val candidates = ArrayList<RefundCandidate>()
+    val entries = ArrayList<Entry>()
 
     input.forEachLine(Charsets.UTF_8) { line ->
         val cols = line.split('\t', limit = 3)
@@ -76,6 +87,17 @@ fun main(args: Array<String>) {
         } catch (e: Exception) {
             error = e.javaClass.simpleName // never the message: it can quote the SMS
             null
+        }
+
+        if (txn == null && error == null) countBill(body, sender, ::count)
+        if (txn != null) {
+            val date = cols[1].trim().toLongOrNull() ?: 0L
+            // No message text is kept: only what the parser read.
+            entries += Entry(Sms(entries.size.toLong(), address, "", date), sender, txn.account?.let { "$sender|$it" }, txn)
+            candidates += RefundCandidate(
+                candidates.size.toLong(), sender, cols[1].trim().toLongOrNull() ?: 0L, txn.type, txn.amount, txn.currency,
+                txn.account?.let { "$sender|$it" }, txn.counterparty?.let { Merchants.key(it) }?.ifEmpty { null }, txn.refund,
+            )
         }
 
         val outcome = when {
@@ -102,6 +124,9 @@ fun main(args: Array<String>) {
         }
     }
 
+    countRefunds(candidates, ::count)
+    countSubscriptions(entries, ::count)
+
     val report = File(dir, REPORT_NAME)
     report.writeText(render(counts, groups.values), Charsets.UTF_8)
 
@@ -109,7 +134,53 @@ fun main(args: Array<String>) {
     println("report: $report")
 }
 
+/** Counts subscriptions found, as of the newest message. Counts only: never names or amounts. */
+private fun countSubscriptions(entries: List<Entry>, count: (String) -> Unit) {
+    val today = entries.maxOfOrNull { localDate(it.sms.date) } ?: return
+    for (s in entries.subscriptions(today)) {
+        count("subscriptions: found")
+        count(if (s.mayHaveStopped(today)) "subscriptions: may have stopped" else "subscriptions: active")
+        count("subscriptions: " + when (s.charges.size) { in 3..5 -> "3-5"; in 6..11 -> "6-11"; else -> "12+" } + " charges")
+    }
+}
+
+/** Counts refunds read and matched to a purchase. Counts only: never text or amounts. */
+private fun countRefunds(items: List<RefundCandidate>, count: (String) -> Unit) {
+    val matches = Refunds.match(items, Merchants::same)
+    val byId = items.associateBy { it.id }
+    val withDebits = items.filter { it.type == TxnType.DEBIT }.mapTo(HashSet()) { it.sender }
+    for (r in items) {
+        if (!r.refund) continue
+        count("refunds: read")
+        if (r.sender in withDebits) count("refunds: from a sender with purchases")
+        val d = matches[r.id]?.let { byId[it] } ?: continue
+        count("refunds: matched to a purchase")
+        if (Math.round(r.amount * 100) != Math.round(d.amount * 100)) count("refunds: matched, part of a purchase")
+    }
+}
+
 /** Which number in the message the parser picked, e.g. "number 1 of 4". */
+private val dueWordsRx = Regex("(?i)\\b(?:statement|due|payable)\\b")
+
+/** Counts card bills read, and messages that look like one but weren't. Counts only: never text. */
+private fun countBill(body: String, sender: String, count: (String) -> Unit) {
+    val bill = try {
+        BillParser.parse(body, sender)
+    } catch (e: Exception) {
+        count("bills: parser crashed"); return
+    }
+    if (bill == null) {
+        if (body.contains("card", ignoreCase = true) && dueWordsRx.containsMatchIn(body) && moneyRx.containsMatchIn(body)) {
+            count("bills: card dues with money mentioned, not read as a bill")
+        }
+        return
+    }
+    count("bills: read")
+    if (bill.dueDate != null) count("bills: with due date")
+    if (bill.minimumDue != null) count("bills: with minimum due")
+    if (bill.account != null) count("bills: with card number")
+}
+
 private fun position(body: String, value: Double): String {
     val nums = numberRx.findAll(body).mapNotNull { it.value.replace(",", "").toDoubleOrNull() }.toList()
     val i = nums.indexOfFirst { kotlin.math.abs(it - value) < 0.001 }

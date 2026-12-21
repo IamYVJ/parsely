@@ -12,6 +12,8 @@ data class Transaction(
     val account: String?,
     /** Available balance or limit after the transaction, when given. */
     val balance: Double?,
+    /** A credit that gives back money spent: a refund, reversal or chargeback. Never a cashback. */
+    val refund: Boolean = false,
 )
 
 /**
@@ -54,6 +56,11 @@ object TransactionParser {
     // "Money Transfer:" heads both sent and received alerts, so it only decides the
     // type when nothing else in the message does.
     private val moneyTransferRx = Regex("""(?i)\bmoney transfer\b""")
+    private val refundRx = Regex("""(?i)\b(?:refund(?:ed)?|revers(?:al|ed)|chargeback|credited back)\b""")
+    // "Refund initiated, will be credited in 5-7 days" is a notice, not money given back yet.
+    // "Cashback of Rs 100 reversed" or "Rs 100 debited towards refund" takes money away.
+    private val notRefundRx = Regex("""(?i)\b(?:cashback|rewards?|debited)\b""")
+    private val pendingRx = Regex("""(?i)\binitiated\b|\bwill be\b|\brequest(?:ed)?\b|\bwithin\s+\d+""")
     private val creditWords = listOf(
         "credited", "credit of", "received", "deposited", "refund", "reversed", "reversal", "cashback",
     )
@@ -131,8 +138,11 @@ object TransactionParser {
         if (debitAt < 0 && creditAt < 0) return null
 
         val cardPayment = cardPaymentRx.containsMatchIn(text)
+        // "Your txn of Rs 450 has been reversed": the debit words describe the purchase being undone.
+        val refund = !cardPayment && refundRx.containsMatchIn(text) &&
+            !pendingRx.containsMatchIn(text) && !notRefundRx.containsMatchIn(text)
         val type = when {
-            cardPayment -> TxnType.CREDIT
+            cardPayment || refund -> TxnType.CREDIT
             creditAt < 0 -> TxnType.DEBIT
             debitAt < 0 -> TxnType.CREDIT
             // "payment of Rs X received" on a card is money coming in
@@ -154,6 +164,7 @@ object TransactionParser {
             counterparty = if (cardPayment) null else counterparty(text, type),
             account = accountOf(text, senderKey),
             balance = balance,
+            refund = refund,
         )
     }
 

@@ -46,10 +46,13 @@ sealed interface Screen {
     data object Senders : Screen
     data class CategoryDetail(val id: String) : Screen
     data object Combined : Screen
+    data object Search : Screen
+    data object Labels : Screen
+    data object Subscriptions : Screen
 }
 
 @Composable
-fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) {
+fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), lock: LockControl = LockControl()) {
     var granted by remember { mutableStateOf(hasSmsPermission()) }
     var asked by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -79,6 +82,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
         fun push(s: Screen) = stack.add(s)
         fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
         BackHandler(enabled = stack.size > 1) { pop() }
+        val labelActions = remember(vm) { LabelActions(set = vm::setMerchantLabel, add = vm::addLabelFor) }
 
         when (val screen = stack.last()) {
             Screen.Home -> HomeScreen(
@@ -88,6 +92,19 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onRefresh = vm::load,
                 onToggleCombined = vm::toggleCombined,
                 onOpenCombined = { push(Screen.Combined) },
+                onSearch = { push(Screen.Search) },
+                onLabels = { push(Screen.Labels) },
+                onSubscriptions = { push(Screen.Subscriptions) },
+                lock = lock,
+            )
+            Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop)
+            Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions)
+            Screen.Labels -> LabelsScreen(
+                state = state,
+                onBack = ::pop,
+                labelActions = labelActions,
+                onRenameLabel = vm::renameLabel,
+                onDeleteLabel = vm::deleteLabel,
             )
             Screen.Senders -> SendersScreen(
                 state = state,
@@ -103,8 +120,10 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                 onManageSenders = { push(Screen.Senders) },
                 onRename = {},
                 onDelete = {},
+                onSetBudget = {},
                 onAddCategory = vm::addCategory,
                 onSaveSender = vm::saveSender,
+                labelActions = labelActions,
             )
             is Screen.CategoryDetail -> {
                 val category = state.categories.firstOrNull { it.id == screen.id }
@@ -120,8 +139,10 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel()) 
                         onManageSenders = { push(Screen.Senders) },
                         onRename = { vm.renameCategory(category.id, it) },
                         onDelete = { vm.deleteCategory(category.id) },
+                        onSetBudget = { vm.setBudget(category.id, it) },
                         onAddCategory = vm::addCategory,
                         onSaveSender = vm::saveSender,
+                        labelActions = labelActions,
                     )
                 }
             }

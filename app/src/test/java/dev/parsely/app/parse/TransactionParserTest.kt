@@ -77,6 +77,27 @@ class TransactionParserTest {
         assertEquals(TxnType.CREDIT, t.type)
         assertEquals(799.0, t.amount, 0.001)
         assertEquals("FLIPKART", t.counterparty)
+        assertEquals(true, t.refund)
+    }
+
+    @Test fun reversalIsRefund() {
+        val t = p("Your txn of Rs 450.00 on card XX1234 has been reversed and credited to your card.")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertEquals(true, t.refund)
+    }
+
+    @Test fun reversedCashbackIsNotARefund() {
+        assertEquals(false, p("Cashback of Rs 100 on your card XX1234 has been reversed and debited.")!!.refund)
+    }
+
+    @Test fun refundNoticeIsNotARefundYet() {
+        val t = p("Refund of Rs 799.00 initiated by FLIPKART. It will be credited to your card ending 1234 in 5-7 days.")
+        assertEquals(false, t?.refund ?: false)
+    }
+
+    @Test fun cashbackAndPurchasesAreNotRefunds() {
+        assertEquals(false, p("Cashback of INR 150 has been credited to your Axis Bank Credit Card XX5678")!!.refund)
+        assertEquals(false, p("Thank you for using HSBC Credit Card ending 1234 for INR 500 at AMAZON on 18-12-2026")!!.refund)
     }
 
     // Formats below were found by running the parser over real (masked) bank SMS.

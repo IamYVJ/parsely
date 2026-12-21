@@ -11,12 +11,13 @@ import dev.parsely.app.data.Sms
 import dev.parsely.app.data.SmsRepository
 import dev.parsely.app.data.TagStore
 import dev.parsely.app.data.Tags
+import dev.parsely.app.parse.Bill
+import dev.parsely.app.parse.BillParser
 import dev.parsely.app.parse.SenderKey
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransactionParser
-import dev.parsely.app.parse.TransferCandidate
-import dev.parsely.app.parse.Transfers
 import dev.parsely.app.model.Entry
+import dev.parsely.app.model.linkEntries
 import dev.parsely.app.model.SenderInfo
 import dev.parsely.app.model.UiState
 import kotlinx.coroutines.Dispatchers
@@ -39,12 +40,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             aliases = store.aliases(),
             knownCards = store.knownCards(),
             combined = store.combined(),
+            budgets = store.budgets(),
+            labels = store.labels(),
+            merchantLabels = store.merchantLabels(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     // Parsing is the slow part, so each message is parsed once.
     private val parsed = HashMap<Long, Transaction?>()
+    private val bills = HashMap<Long, Bill?>()
     private var inbox: List<Sms> = emptyList()
 
     fun load() {
@@ -70,17 +75,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (parsed.containsKey(m.id)) parsed[m.id]
                 else TransactionParser.parse(m.body, key).also { parsed[m.id] = it }
             }
-            val acct = txn?.account ?: TransactionParser.accountOf(m.body, key)
+            val bill = if (txn != null) null else synchronized(bills) {
+                if (bills.containsKey(m.id)) bills[m.id]
+                else BillParser.parse(m.body, key, m.date).also { bills[m.id] = it }
+            }
+            val acct = txn?.account ?: bill?.account ?: TransactionParser.accountOf(m.body, key)
             raw[m.id] = acct
-            Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn)
+            Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn, bill = bill)
         }
-        val pairs = Transfers.pair(
-            entries.mapNotNull { e ->
-                e.txn?.let { TransferCandidate(e.sms.id, e.sms.date, it.type, it.amount, it.currency, e.account) }
-            },
-        )
-        val paired = if (pairs.isEmpty()) entries else entries.map { e -> pairs[e.sms.id]?.let { e.copy(transferWith = it) } ?: e }
-        return paired to senders(paired, raw, aliases)
+        val linked = linkEntries(entries)
+        return linked to senders(linked, raw, aliases)
     }
 
     private fun senders(entries: List<Entry>, raw: Map<Long, String?>, aliases: Map<String, String>): List<SenderInfo> {
@@ -137,8 +141,41 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 aliases = store.aliases(),
                 knownCards = store.knownCards(),
                 combined = store.combined(),
+                budgets = store.budgets(),
+                labels = store.labels(),
+                merchantLabels = store.merchantLabels(),
             )
         }
+    }
+
+    /** Sets, or with null removes, the monthly spending limit of [categoryId]. */
+    fun setBudget(categoryId: String, amount: Double?) {
+        store.setBudget(categoryId, amount)
+        refreshTags()
+    }
+
+    /** Gives merchant [merchantKey] label [labelId], or with null none. */
+    fun setMerchantLabel(merchantKey: String, labelId: String?) {
+        store.setMerchantLabel(merchantKey, labelId)
+        refreshTags()
+    }
+
+    /** Makes a label named [name] and gives it to merchant [merchantKey]. */
+    fun addLabelFor(merchantKey: String, name: String) {
+        if (name.isBlank()) return
+        store.setMerchantLabel(merchantKey, store.addLabel(name).id)
+        refreshTags()
+    }
+
+    fun renameLabel(id: String, name: String) {
+        if (name.isBlank()) return
+        store.renameLabel(id, name)
+        refreshTags()
+    }
+
+    fun deleteLabel(id: String) {
+        store.deleteLabel(id)
+        refreshTags()
     }
 
     /** Adds [categoryId] to, or takes it out of, the combined view on Home. */

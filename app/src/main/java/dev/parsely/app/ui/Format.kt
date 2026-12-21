@@ -29,10 +29,16 @@ private val timeFmt = DateTimeFormatter.ofPattern("h:mm a")
 private val dayFmt = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 private val shortFmt = DateTimeFormatter.ofPattern("d MMM, h:mm a")
 private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy")
+private val dayMonthFmt = DateTimeFormatter.ofPattern("d MMM")
+private val dayMonthYearFmt = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 fun timeOf(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).format(timeFmt)
 fun shortDateTime(millis: Long): String = Instant.ofEpochMilli(millis).atZone(zone).format(shortFmt)
 fun monthLabel(ym: YearMonth): String = ym.format(monthFmt)
+
+/** "5 Jan", with the year when it isn't this year's. */
+fun shortDate(d: LocalDate): String =
+    d.format(if (d.year == LocalDate.now(zone).year) dayMonthFmt else dayMonthYearFmt)
 
 fun dayLabel(d: LocalDate): String {
     val today = LocalDate.now(zone)

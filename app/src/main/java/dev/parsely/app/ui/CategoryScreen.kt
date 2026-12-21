@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Sms
 import androidx.compose.material3.AlertDialog
@@ -49,6 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,21 +74,29 @@ fun CategoryScreen(
     onManageSenders: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
+    onSetBudget: (Double?) -> Unit,
     onAddCategory: (name: String) -> Category?,
     onSaveSender: (senderKey: String, edit: SenderEdit, listed: Collection<String>) -> Unit,
+    labelActions: LabelActions,
 ) {
-    // Month shown, as "yyyy-MM"; null shows all time.
-    var monthKey by rememberSaveable { mutableStateOf<String?>(YearMonth.now().toString()) }
-    val month = monthKey?.let { YearMonth.parse(it) }
+    // Period shown, saved as its key; see Period.parse.
+    var periodKey by rememberSaveable { mutableStateOf(Period.thisMonth().key) }
+    val period = Period.parse(periodKey)
+    val month = period.budgetMonth
     var showOthers by rememberSaveable { mutableStateOf(false) }
+    // Merchant picked in Top merchants, as its key; null shows every transaction.
+    var merchant by rememberSaveable { mutableStateOf<String?>(null) }
     // Card or account shown; null shows them together.
     var selectedCard by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var budgeting by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(setOf<Long>()) }
     // The card whose tag dialog is open from a transaction: sender key and account.
     var cardDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
 
     val all = remember(state.entries, state.tags, categoryIds) { state.entriesFor(categoryIds) }
     // With more than one sender, a card is labelled with its sender too.
@@ -95,7 +105,7 @@ fun CategoryScreen(
     // Cards and accounts in this category's transactions, most used first.
     val cards = remember(all) { all.cardKeys() }
     val card = selectedCard?.takeIf { cards.size > 1 && it in cards }
-    val inMonthAllCards = remember(all, month) { if (month == null) all else all.filter { yearMonth(it.sms.date) == month } }
+    val inMonthAllCards = remember(all, period) { all.inPeriod(period) }
     val inMonth = remember(inMonthAllCards, card) {
         if (card == null) inMonthAllCards else inMonthAllCards.filter { it.cardKey() == card }
     }
@@ -108,11 +118,19 @@ fun CategoryScreen(
         (card ?: cards.singleOrNull())?.let { all.latestAvailable(it) }
     }
     // Spending trend: the six months up to the one shown, for the card picked.
-    val trendEnd = month ?: YearMonth.now()
+    val trendEnd = period.chartEnd(LocalDate.now())
     val trend = remember(all, card, trendEnd) {
         monthlySpent(if (card == null) all else all.filter { it.cardKey() == card }, trendEnd, 6)
     }
-    val shown = remember(inMonth, showOthers) { if (showOthers) inMonth else inMonth.filter { it.txn != null } }
+    val merchants = remember(inMonth) { inMonth.topMerchants() }
+    val picked = merchants.firstOrNull { it.key == merchant }
+    val shown = remember(inMonth, showOthers, picked) {
+        when {
+            picked != null -> inMonth.filter { (it.txn?.type == TxnType.DEBIT || it.isMatchedRefund) && it.isMerchant(picked.key) }
+            showOthers -> inMonth
+            else -> inMonth.filter { it.txn != null }
+        }
+    }
     val byDay = remember(shown) { shown.groupBy { localDate(it.sms.date) } }
     val senders = remember(state.senders, state.tags, categoryIds) { state.sendersFor(categoryIds) }
     val sources = remember(state.senders, state.tags, state.cardNames, categoryIds) { state.sourcesFor(categoryIds) }
@@ -125,12 +143,24 @@ fun CategoryScreen(
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
                 },
                 actions = {
-                    // The combined view has nothing to rename or delete.
-                    if (category != null) {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Export to CSV") },
+                            enabled = shown.any { it.txn != null },
+                            onClick = {
+                                menu = false
+                                shareCsv(context, exportName(category?.name ?: "Combined", periodLabel(period)), state.toCsv(shown))
+                            },
+                        )
+                        // The combined view has nothing to rename or delete.
+                        if (category != null) {
                             DropdownMenuItem(text = { Text("Tag senders") }, onClick = { menu = false; onManageSenders() })
                             DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
+                            DropdownMenuItem(
+                                text = { Text(if (category.id in state.budgets) "Change budget" else "Set monthly budget") },
+                                onClick = { menu = false; budgeting = true },
+                            )
                             DropdownMenuItem(text = { Text("Delete category") }, onClick = { menu = false; deleting = true })
                         }
                     }
@@ -146,9 +176,9 @@ fun CategoryScreen(
             ),
         ) {
             item {
-                MonthBar(
-                    month = month,
-                    onChange = { monthKey = it?.toString() },
+                PeriodBar(
+                    period = period,
+                    onChange = { periodKey = it.key },
                 )
             }
             if (cards.size > 1) {
@@ -164,17 +194,36 @@ fun CategoryScreen(
                     }
                 }
             }
-            item { Summary(totals, sources, byCard, ::label, available) }
+            item {
+                // A budget is per month and for the whole category.
+                val budget = if (month == null || card != null || category == null) null
+                else totals.budgetUse(state.budgets[category.id])
+                Summary(totals, sources, byCard, ::label, available, budget)
+            }
             if (trend.points.any { it.amount > 0 }) {
                 item { TrendCard(trend) }
+            }
+            if (merchants.isNotEmpty()) {
+                item {
+                    MerchantsCard(merchants, picked?.key) { k -> merchant = if (merchant == k) null else k }
+                }
             }
             item {
                 Row(
                     Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(selected = !showOthers, onClick = { showOthers = false }, label = { Text("Transactions") })
-                    FilterChip(selected = showOthers, onClick = { showOthers = true }, label = { Text("All messages") })
+                    if (picked != null) {
+                        FilterChip(
+                            selected = true,
+                            onClick = { merchant = null },
+                            label = { Text("Spent at ${picked.name}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Show all", modifier = Modifier.size(18.dp)) },
+                        )
+                    } else {
+                        FilterChip(selected = !showOthers, onClick = { showOthers = false }, label = { Text("Transactions") })
+                        FilterChip(selected = showOthers, onClick = { showOthers = true }, label = { Text("All messages") })
+                    }
                 }
             }
             if (state.loading) {
@@ -189,8 +238,8 @@ fun CategoryScreen(
             } else if (shown.isEmpty()) {
                 item {
                     Hint(
-                        if (month == null) "No transactions found."
-                        else "No transactions in ${monthLabel(month)}.",
+                        if (period == Period.AllTime) "No transactions found."
+                        else "No transactions in ${periodLabel(period)}.",
                     )
                 }
             }
@@ -207,6 +256,8 @@ fun CategoryScreen(
                         open = open,
                         onClick = { expanded = if (open) expanded - e.sms.id else expanded + e.sms.id },
                         onCard = if (!cardAction || acct == null) null else { { cardDialog = e.senderKey to acct } },
+                        label = state.labelOf(e)?.name,
+                        onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.txn!!.counterparty!!) } },
                     )
                 }
             }
@@ -232,6 +283,10 @@ fun CategoryScreen(
         }
     }
 
+    labelTarget?.let { target ->
+        LabelDialogFor(target, state.labels, state.merchantLabels, labelActions, onDismiss = { labelTarget = null })
+    }
+
     if (renaming) {
         var name by remember { mutableStateOf(category?.name ?: "") }
         AlertDialog(
@@ -240,6 +295,14 @@ fun CategoryScreen(
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, keyboardOptions = NameKeyboard) },
             confirmButton = { TextButton(onClick = { onRename(name); renaming = false }) { Text("Save") } },
             dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+        )
+    }
+    if (budgeting && category != null) {
+        BudgetDialog(
+            categoryName = category.name,
+            current = state.budgets[category.id],
+            onDismiss = { budgeting = false },
+            onSave = { onSetBudget(it); budgeting = false },
         )
     }
     if (deleting) {
@@ -254,38 +317,13 @@ fun CategoryScreen(
 }
 
 @Composable
-private fun MonthBar(month: YearMonth?, onChange: (YearMonth?) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = { onChange((month ?: YearMonth.now()).minusMonths(1)) }) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous month")
-        }
-        Text(
-            month?.let { monthLabel(it) } ?: "All time",
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        IconButton(
-            onClick = { onChange((month ?: YearMonth.now()).plusMonths(1)) },
-            enabled = month != null && month < YearMonth.now(),
-        ) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "Next month")
-        }
-        TextButton(onClick = { onChange(if (month == null) YearMonth.now() else null) }) {
-            Text(if (month == null) "By month" else "All time")
-        }
-    }
-}
-
-@Composable
 private fun Summary(
     totals: Totals,
     sources: List<String>,
     byCard: List<CardSummary>,
     label: (cardKey: String) -> String,
     available: Money?,
+    budget: BudgetUse?,
 ) {
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -293,6 +331,10 @@ private fun Summary(
             available?.let {
                 Spacer(Modifier.height(4.dp))
                 Text("Available ${money(it.amount, it.currency)}", style = MaterialTheme.typography.bodyMedium)
+            }
+            budget?.let {
+                Spacer(Modifier.height(12.dp))
+                BudgetBar(it)
             }
             Spacer(Modifier.height(8.dp))
             Text(
@@ -308,6 +350,7 @@ private fun Summary(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            RefundedNote(totals)
             if (byCard.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Text("By card", style = MaterialTheme.typography.labelMedium)
@@ -341,7 +384,7 @@ private fun Summary(
 }
 
 @Composable
-private fun DayHeader(day: LocalDate) {
+internal fun DayHeader(day: LocalDate) {
     Text(
         dayLabel(day),
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
@@ -351,14 +394,31 @@ private fun DayHeader(day: LocalDate) {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/**
+ * One message: a transaction with its amount, or another message's text. [extra] goes at the end of
+ * the line under it, e.g. the category; [withDate] shows the date as well as the time.
+ */
 @Composable
-private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: () -> Unit, onCard: (() -> Unit)?) {
+internal fun EntryRow(
+    entry: Entry,
+    cardName: String?,
+    open: Boolean,
+    onClick: () -> Unit,
+    onCard: (() -> Unit)?,
+    extra: String? = null,
+    withDate: Boolean = false,
+    /** The merchant's label, shown under it. */
+    label: String? = null,
+    /** Opens the label picker; null when the message names no merchant. */
+    onLabel: (() -> Unit)? = null,
+) {
+    val time = if (withDate) shortDateTime(entry.sms.date) else timeOf(entry.sms.date)
     val t = entry.txn
     val color: Color = when (t?.type) {
         TxnType.DEBIT -> debitColor()
@@ -393,17 +453,24 @@ private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: ()
             Column(Modifier.weight(1f)) {
                 if (t != null) {
                     Text(
-                        t.counterparty ?: if (t.type == TxnType.DEBIT) "Debit" else "Credit",
+                        t.counterparty ?: when {
+                            t.type == TxnType.DEBIT -> "Debit"
+                            t.refund -> entry.refundOf?.merchant ?: "Refund"
+                            else -> "Credit"
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         listOfNotNull(
-                            timeOf(entry.sms.date),
+                            time,
                             cardName,
                             entry.senderKey,
                             if (entry.transferWith != null) "Between your accounts" else null,
+                            refundNote(entry),
+                            label,
+                            extra,
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -416,7 +483,7 @@ private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: ()
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        "${timeOf(entry.sms.date)} · ${entry.senderKey}",
+                        listOfNotNull(time, entry.senderKey, extra).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -448,10 +515,35 @@ private fun EntryRow(entry: Entry, cardName: String?, open: Boolean, onClick: ()
                 modifier = Modifier.padding(start = 48.dp),
             )
         }
+        if (open && onLabel != null && t != null) {
+            TextButton(onClick = onLabel, modifier = Modifier.padding(start = 40.dp)) {
+                Text(if (label == null) "Label ${t.counterparty}" else "Label: $label · change")
+            }
+        }
         if (open && onCard != null) {
             TextButton(onClick = onCard, modifier = Modifier.padding(start = 40.dp)) {
                 Text("Move, name or merge ${cardName ?: "this card"}")
             }
         }
     }
+}
+
+/** What a row says about refunds: on a refund, the purchase it is for; on a purchase, how much came back. */
+internal fun refundNote(entry: Entry): String? {
+    val t = entry.txn ?: return null
+    entry.refundOf?.let { return "Refund of ${shortDate(localDate(it.date))} purchase" }
+    if (t.refund) return "Refund"
+    if (entry.refunded <= 0.0) return null
+    return if (entry.refunded >= t.amount - 0.5) "Refunded" else "${money(entry.refunded, t.currency)} refunded"
+}
+
+/** Says that Spent is after refunds, when any were taken off. */
+@Composable
+internal fun RefundedNote(totals: Totals) {
+    if (totals.refunded.isEmpty()) return
+    Text(
+        "Spent is after ${moneyMap(totals.refunded)} of refunds",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }

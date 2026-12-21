@@ -12,16 +12,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -31,7 +39,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
 import dev.parsely.app.model.*
 import dev.parsely.app.parse.TxnType
+import java.time.LocalDate
 import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,13 +64,38 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onToggleCombined: (categoryId: String) -> Unit,
     onOpenCombined: () -> Unit,
+    onSearch: () -> Unit,
+    onLabels: () -> Unit,
+    onSubscriptions: () -> Unit,
+    lock: LockControl = LockControl(),
 ) {
+    var menu by remember { mutableStateOf(false) }
+    val bills = remember(state.entries, state.tags, state.categories) { state.cardBills(LocalDate.now()) }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Parsely") },
                 actions = {
+                    // Searching needs categories to search in.
+                    if (state.categories.isNotEmpty()) {
+                        IconButton(onClick = onSearch) { Icon(Icons.Default.Search, contentDescription = "Search") }
+                    }
                     IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
+                    Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            if (state.categories.isNotEmpty()) {
+                                DropdownMenuItem(text = { Text("Spending by label") }, onClick = { menu = false; onLabels() })
+                                DropdownMenuItem(text = { Text("Subscriptions") }, onClick = { menu = false; onSubscriptions() })
+                            }
+                            DropdownMenuItem(
+                                text = { Text(if (lock.available || lock.enabled) "Lock with fingerprint or PIN" else "App lock needs a screen lock") },
+                                enabled = lock.available || lock.enabled,
+                                trailingIcon = { Checkbox(checked = lock.enabled, onCheckedChange = null) },
+                                onClick = { menu = false; lock.onToggle() },
+                            )
+                        }
+                    }
                 },
             )
         },
@@ -88,6 +125,9 @@ fun HomeScreen(
                 val withNew = state.sendersWithNewCards
                 if (withNew.isNotEmpty()) {
                     item(key = "new-cards") { NewCardsBanner(withNew.map { it.key }, onClick = onTagSenders) }
+                }
+                if (bills.isNotEmpty()) {
+                    item(key = "bills") { BillsCard(state, bills, onOpenCategory) }
                 }
                 item {
                     Text(
@@ -123,7 +163,7 @@ private fun CombinedCard(state: UiState, onToggle: (String) -> Unit, onOpen: () 
             Text("Combined", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 if (ids.isEmpty()) "Pick categories to see them added together."
-                else "${ids.size} categories · ${totals.count} transaction${if (totals.count == 1) "" else "s"} this month",
+                else "${ids.size} categor${if (ids.size == 1) "y" else "ies"} · ${totals.count} transaction${if (totals.count == 1) "" else "s"} this month",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -143,6 +183,7 @@ private fun CombinedCard(state: UiState, onToggle: (String) -> Unit, onOpen: () 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                RefundedNote(totals)
             }
         }
     }
@@ -207,6 +248,10 @@ private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit
             )
             Spacer(Modifier.height(12.dp))
             SpentReceived(totals, MaterialTheme.typography.titleMedium)
+            totals.budgetUse(state.budgets[category.id])?.let {
+                Spacer(Modifier.height(12.dp))
+                BudgetBar(it)
+            }
             if (last?.txn != null) {
                 Spacer(Modifier.height(12.dp))
                 val t = last.txn
@@ -227,6 +272,77 @@ private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/** Each card's latest bill: what is left to pay and by when, or that it is paid. */
+@Composable
+private fun BillsCard(state: UiState, bills: List<CardBill>, onOpenCategory: (String) -> Unit) {
+    val today = LocalDate.now()
+    val withSender = bills.map { it.cardKey.substringBefore('|') }.distinct().size > 1
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text(
+                "Card bills",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            bills.forEach { b ->
+                val category = state.entries.firstOrNull { it.bill != null && it.cardKey() == b.cardKey }
+                    ?.let { state.categoryOf(it) }
+                BillRow(
+                    label = cardLabel(b.cardKey, withSender, state::cardName),
+                    bill = b,
+                    today = today,
+                    onClick = category?.let { { onOpenCategory(it) } },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BillRow(label: String, bill: CardBill, today: LocalDate, onClick: (() -> Unit)?) {
+    val b = bill.bill
+    val days = bill.daysLeft(today)
+    val overdue = !bill.isPaid && days != null && days < 0
+    val due = b.dueDate?.let { d ->
+        when {
+            days == null -> null
+            days < 0 -> "Was due ${shortDate(d)} · ${-days} day${if (days == -1L) "" else "s"} ago"
+            days == 0L -> "Due today"
+            days == 1L -> "Due tomorrow"
+            else -> "Due ${shortDate(d)} · in $days days"
+        }
+    }
+    val detail = when {
+        bill.isPaid -> "Paid" + (b.dueDate?.let { " · was due ${shortDate(it)}" } ?: "")
+        bill.paid > 0 -> listOfNotNull("${money(bill.paid, b.currency)} paid of ${money(b.totalDue, b.currency)}", due).joinToString(" · ")
+        else -> listOfNotNull(due, b.minimumDue?.let { "minimum ${money(it, b.currency)}" }).joinToString(" · ")
+            .ifEmpty { "No due date in the message" }
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(enabled = onClick != null) { onClick?.invoke() }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        if (bill.isPaid) {
+            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = creditColor(), modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(money(b.totalDue, b.currency), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            Text(money(bill.left, b.currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }

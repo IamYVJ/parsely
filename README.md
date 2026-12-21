@@ -4,7 +4,9 @@ An Android app that reads your SMS and sorts bank and card messages into categor
 Tag a sender (for example `HSBCIN`) as **HSBC Credit Card**, and that category shows only its
 transactions: credit or debit, amount, merchant or place, account, and time, with monthly totals.
 
-Everything stays on the phone. The app only asks for `READ_SMS` and has no internet permission.
+Everything stays on the phone. The only permission the app asks you for is `READ_SMS`, and it has no internet
+permission. It also lists `USE_BIOMETRIC` and `USE_FINGERPRINT`, which Android grants without asking, for the
+optional app lock. The only way data leaves is a CSV export that you share yourself.
 
 ## Install
 
@@ -35,14 +37,52 @@ Website: https://iamyvj.github.io/parsely/
 - A UPI alert that names no card but names your own UPI ID ("your VPA …") is grouped under that ID.
 - **Combined**: with two or more categories, Home has a *Combined* card. Pick categories (say every credit
   card) to see them added together; tap it for the full view. Money moved between them is left out.
-- **Spent by month**: a category shows a bar chart of the last six months up to the month shown, for all cards
+- **Spent by month**: a category shows a bar chart of the six months up to the end of the period shown, for all cards
   or the one picked. Tap a bar to read its amount.
 - **Available**: the latest balance or limit left the bank reported, per card under *By card*, or in the
   summary when one card is in view.
-- **Category**: credits and debits grouped by day, with Spent and Received for the month. Switch to
+- **Periods**: a category and *Spending by label* show one month at first. *Period* switches to a year, a custom
+  range of days (picked in a calendar, or typed) or all time; the arrows step to the period before or after,
+  of the same length. Budgets show only for a single month.
+- **Category**: credits and debits grouped by day, with Spent and Received for the period. Switch to
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
   When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,
   or pick one card to see only its transactions.
+- **Card bills**: statements and payment reminders ("total due, minimum due, due date") for cards in your
+  categories show on Home: what is left to pay and by when. Credits on that card after the bill arrived count as
+  payments, so the bill turns *Paid* once they cover it. A credit that names no card counts when the sender has
+  bills for only one card. Unpaid bills stay for 75 days; paid ones until a week after their due date.
+- **Budgets**: *Set monthly budget* in a category's menu sets a spending limit in rupees. Home and the
+  category's month view show a bar of how much is spent, with what is left or how far over it is.
+- **Top merchants**: a category lists where the money went in the period or card shown: spending per merchant,
+  most first. Spellings of one merchant count together (`SWIGGY`, `Swiggy Ltd`, `PAYU*SWIGGY`, `swiggy@icici`,
+  and names spaced differently). Tap a merchant to see only its transactions.
+- **Labels**: give a merchant a label such as *Food* or *Travel* by tapping a transaction and choosing *Label*.
+  The label applies to that merchant on every card and bank. *Spending by label* in Home's menu totals your
+  spending per label for the period picked, with unlabelled merchants last so you can label them from there.
+  Transfers between your own accounts are left out.
+- **Refunds**: a refund or reversal is matched to the purchase it gives money back for: an earlier debit on the
+  same card (or from the same sender, when the refund names no card) within 60 days, of the same amount, or part
+  of a larger purchase at the same merchant. A matched refund lowers Spent in the month it arrives rather than
+  adding to Received, and comes off its merchant and label; the purchase shows *Refunded*. A refund with no
+  purchase found (such as a tax refund) stays under Received. Notices that a refund "will be credited" are not
+  counted as refunds, and a refund is never taken for a card bill payment or a transfer.
+- **Subscriptions**: *Subscriptions* in Home's menu lists payments charged about once a month at one merchant
+  (25 to 35 days apart, at least three in a row, within 10% of the last amount), with when the next charge is
+  expected and the monthly total. Frequent orders from one shop don't count. A plan with no charge for more than
+  10 days past its expected date moves to *May have stopped*, and drops out four months later.
+- **Export to CSV**: a category's menu shares the transactions shown (the period, the card picked and
+  the merchant picked) as a CSV file, through Android's share sheet, so you choose where it goes. Columns: date,
+  time, type, amount, currency, merchant, card, sender, category, label and a note for transfers and refunds.
+  Cells that a spreadsheet would run as a formula are written as text. The file is kept in the app's cache, and
+  each export replaces the last.
+- **App lock**: *Lock with fingerprint or PIN* in Home's menu makes the app ask for your fingerprint, face or
+  screen lock when it opens, and again after it has been in the background for 30 seconds. It is off by default,
+  and turning it on or off asks for the same sign-in first. While it is on, the app's screens are hidden from the
+  recent apps view and screenshots. If the phone's screen lock is removed, the app lock turns itself off.
+- **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
+  card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
+  `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.
 - OTPs, offers, bill reminders and declined transactions are left out of the transaction list.
 
 ## Build
