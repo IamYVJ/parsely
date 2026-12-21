@@ -15,6 +15,8 @@ data class TagSuggestion(
     val categoryId: String?,
     val newName: String?,
     val reason: Reason,
+    /** The sender's transactions, to show how much a suggestion would bring in. */
+    val txnCount: Int = 0,
 ) {
     enum class Reason {
         /** One of its cards is already in a category, under another sender of the same bank. */
@@ -53,7 +55,7 @@ object Suggestions {
             val suggestion = sameCard(s, sameBank, tags, ids)
                 ?: sameBankTags(s, sameBank, tags, ids)
                 ?: bankCategory(s, bank, categories)
-            suggestion?.takeIf { it !== NONE && it.dismissKey !in dismissed }
+            suggestion?.takeIf { it !== NONE && it.dismissKey !in dismissed }?.copy(txnCount = s.txnCount)
         }
     }
 
@@ -107,12 +109,17 @@ object Suggestions {
 data class SuggestionGroup(val categoryId: String?, val newName: String?, val items: List<TagSuggestion>) {
     val key: String get() = categoryId ?: "new:$newName"
     val senderKeys: List<String> get() = items.map { it.senderKey }
+    val txnCount: Int get() = items.sumOf { it.txnCount }
 }
 
+/**
+ * One group per category. Groups going into a category the user already has come first, being the
+ * likeliest to be right; then the ones with the most transactions.
+ */
 fun List<TagSuggestion>.grouped(): List<SuggestionGroup> =
     groupBy { it.categoryId to it.newName }
-        .map { (k, l) -> SuggestionGroup(k.first, k.second, l) }
-        .sortedByDescending { it.items.size }
+        .map { (k, l) -> SuggestionGroup(k.first, k.second, l.sortedByDescending { it.txnCount }) }
+        .sortedWith(compareBy<SuggestionGroup> { it.categoryId == null }.thenByDescending { it.txnCount }.thenBy { it.key })
 
 val UiState.tagSuggestions: List<SuggestionGroup>
     get() = Suggestions.suggest(

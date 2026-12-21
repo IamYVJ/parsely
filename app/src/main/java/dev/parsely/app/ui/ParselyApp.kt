@@ -93,22 +93,25 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
         val labelActions = remember(vm) { LabelActions(set = vm::setMerchantLabel, add = vm::addLabelFor) }
         val snackbar = remember { SnackbarHostState() }
         val scope = rememberCoroutineScope()
+        // Every change from a suggestion can be undone from the bar at the bottom.
+        fun offerUndo(message: String, undo: () -> Unit) {
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                val r = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+                if (r == SnackbarResult.ActionPerformed) undo()
+            }
+        }
         val suggestionActions = remember(vm) {
             SuggestionActions(
                 accept = { groups ->
                     val before = vm.acceptSuggestions(groups)
                     val n = groups.sumOf { it.items.size }
-                    scope.launch {
-                        snackbar.currentSnackbarData?.dismiss()
-                        val r = snackbar.showSnackbar(
-                            "Tagged $n sender${if (n == 1) "" else "s"}",
-                            actionLabel = "Undo",
-                            duration = SnackbarDuration.Long,
-                        )
-                        if (r == SnackbarResult.ActionPerformed) vm.undoSuggestions(before)
-                    }
+                    offerUndo("Tagged $n sender${if (n == 1) "" else "s"}") { vm.undoSuggestions(before) }
                 },
-                dismiss = vm::dismissSuggestion,
+                dismiss = { groups ->
+                    val before = vm.dismissSuggestions(groups)
+                    offerUndo(if (groups.size == 1) "Suggestion hidden" else "${groups.size} suggestions hidden") { vm.undoDismiss(before) }
+                },
             )
         }
 

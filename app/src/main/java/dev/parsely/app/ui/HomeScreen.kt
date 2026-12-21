@@ -126,7 +126,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (suggestions.isNotEmpty()) {
-                    item(key = "suggestions") { SuggestionsCard(state, suggestions, suggestionActions) }
+                    item(key = "suggestions") { SuggestionsCard(state, suggestions, suggestionActions, limit = HOME_SUGGESTIONS) }
                 }
                 val withNew = state.sendersWithNewCards
                 if (withNew.isNotEmpty()) {
@@ -217,6 +217,9 @@ private fun NewCardsBanner(senderKeys: List<String>, onClick: () -> Unit) {
     }
 }
 
+/** Suggestions shown on Home before "Show n more", so the categories stay near the top. */
+private const val HOME_SUGGESTIONS = 3
+
 @Composable
 private fun EmptyHome(state: UiState, suggestions: List<SuggestionGroup>, actions: SuggestionActions, modifier: Modifier) {
     Column(
@@ -237,7 +240,7 @@ private fun EmptyHome(state: UiState, suggestions: List<SuggestionGroup>, action
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
-        if (suggestions.isNotEmpty()) SuggestionsCard(state, suggestions, actions)
+        if (suggestions.isNotEmpty()) SuggestionsCard(state, suggestions, actions, limit = HOME_SUGGESTIONS)
     }
 }
 

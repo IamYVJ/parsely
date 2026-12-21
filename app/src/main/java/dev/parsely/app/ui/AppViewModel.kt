@@ -161,8 +161,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshTags()
     }
 
-    fun dismissSuggestion(g: SuggestionGroup) {
-        store.dismissSuggestions(g.items.map { it.dismissKey })
+    /** Hides [groups] for good; returns what [undoDismiss] needs to bring them back. */
+    fun dismissSuggestions(groups: List<SuggestionGroup>): Set<String> {
+        val before = store.dismissedSuggestions()
+        store.dismissSuggestions(groups.flatMap { g -> g.items.map { it.dismissKey } })
+        refreshTags()
+        return before
+    }
+
+    fun undoDismiss(before: Set<String>) {
+        store.setDismissedSuggestions(before)
         refreshTags()
     }
 

@@ -50,9 +50,10 @@ class TagStore(context: Context) {
         return (0 until arr.length()).mapTo(HashSet()) { arr.getString(it) }
     }
 
-    fun dismissSuggestions(keys: Collection<String>) {
-        val now = dismissedSuggestions() + keys
-        prefs.edit().putString(KEY_DISMISSED, JSONArray(now.sorted()).toString()).apply()
+    fun dismissSuggestions(keys: Collection<String>) = setDismissedSuggestions(dismissedSuggestions() + keys)
+
+    fun setDismissedSuggestions(keys: Set<String>) {
+        prefs.edit().putString(KEY_DISMISSED, JSONArray(keys.sorted()).toString()).apply()
     }
 
     /** The categories, tags and seen cards as saved now, to put back with [restoreTagging]. */

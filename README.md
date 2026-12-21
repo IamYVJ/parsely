@@ -25,7 +25,9 @@ Website: https://iamyvj.github.io/parsely/
   with no category gets a new one named after it ("HDFC Bank"), or an existing category whose name has the bank's
   name in it. A sender follows the category of its bank's other senders, or of a card it shares with them. Only
   senders whose messages name a card or account are offered, and nothing is offered when the bank's senders are
-  in different categories. *Add all* takes every suggestion, *Undo* puts things back, and × hides one for good.
+  in different categories. Suggestions into a category you already have come first, then the banks with the most
+  transactions; Home shows three, with the rest a tap away. *Add all* takes every suggestion, × hides one for good
+  and *Not now* hides them all; a bank sender that turns up later is still suggested. *Undo* reverses any of these.
 - **Several cards from one sender**: when a sender's messages name more than one card or account (for example
   `HDFCBK` for both a savings account `XX1234` and a credit card `XX5678`), its tag dialog offers
   *Together* (the whole sender in one category) or *Split by card* (each card or account in its own category,

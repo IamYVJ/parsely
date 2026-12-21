@@ -92,4 +92,16 @@ class SuggestionsTest {
         val hdfc = Category("h", "HDFC")
         assertEquals("h", only(one, categories = listOf(hdfc), dismissed = setOf(first.dismissKey))!!.categoryId)
     }
+
+    @Test fun existingCategoriesFirstThenTheBusiestBanks() {
+        val senders = listOf(
+            s("AXISBK", "XX1111", txns = 50),
+            s("ICICIB", "XX2222", txns = 5), s("ICICIT", "XX2222", txns = 30),
+            s("HDFCBK", "XX3333", txns = 2), s("HDFCBN", "XX4444", txns = 1),
+        )
+        val groups = Suggestions.suggest(senders, mapOf("HDFCBK" to "c1"), listOf(cards)).grouped()
+        assertEquals(listOf("c1", "new:Axis Bank", "new:ICICI Bank"), groups.map { it.key })
+        assertEquals(35, groups[2].txnCount)
+        assertEquals(listOf("ICICIT", "ICICIB"), groups[2].senderKeys)
+    }
 }
