@@ -3,8 +3,11 @@ package dev.parsely.eval
 import dev.parsely.app.data.Sms
 import dev.parsely.app.model.Entry
 import dev.parsely.app.model.Merchants
+import dev.parsely.app.model.SuggestSender
+import dev.parsely.app.model.Suggestions
 import dev.parsely.app.model.localDate
 import dev.parsely.app.model.subscriptions
+import dev.parsely.app.parse.Banks
 import dev.parsely.app.parse.BillParser
 import dev.parsely.app.parse.RefundCandidate
 import dev.parsely.app.parse.Refunds
@@ -126,6 +129,7 @@ fun main(args: Array<String>) {
 
     countRefunds(candidates, ::count)
     countSubscriptions(entries, ::count)
+    countSuggestions(entries, ::count)
 
     val report = File(dir, REPORT_NAME)
     report.writeText(render(counts, groups.values), Charsets.UTF_8)
@@ -142,6 +146,26 @@ private fun countSubscriptions(entries: List<Entry>, count: (String) -> Unit) {
         count(if (s.mayHaveStopped(today)) "subscriptions: may have stopped" else "subscriptions: active")
         count("subscriptions: " + when (s.charges.size) { in 3..5 -> "3-5"; in 6..11 -> "6-11"; else -> "12+" } + " charges")
     }
+}
+
+/** Counts senders a tag would be suggested for on a phone with nothing tagged yet. Counts only: never names. */
+private fun countSuggestions(entries: List<Entry>, count: (String) -> Unit) {
+    val senders = entries.filter { it.txn != null }.groupBy { it.senderKey }.map { (key, es) ->
+        SuggestSender(key, es.size, es.mapNotNull { it.account }.distinct())
+    }
+    for (s in senders) {
+        count(
+            when {
+                Banks.ofSender(s.key) == null -> "suggestions: sender with transactions, not a bank"
+                s.accounts.isEmpty() -> "suggestions: bank sender with transactions, no card named"
+                else -> "suggestions: bank sender with transactions and a card"
+            },
+        )
+    }
+    val got = Suggestions.suggest(senders, emptyMap(), emptyList())
+    got.forEach { count("suggestions: suggested") }
+    got.groupBy { Banks.ofSender(it.senderKey) }.forEach { (b, l) -> count("suggestions: per bank $b, ${l.size}") }
+    count("suggestions: new categories, " + got.mapNotNull { it.newName }.distinct().size.toString())
 }
 
 /** Counts refunds read and matched to a purchase. Counts only: never text or amounts. */

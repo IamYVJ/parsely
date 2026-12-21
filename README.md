@@ -21,6 +21,11 @@ Website: https://iamyvj.github.io/parsely/
 
 - **Tag senders**: pick a sender and put it in an existing category or a new one. Bank headers such as
   `AD-HSBCIN` and `VM-HSBCIN-S` count as one sender (`HSBCIN`), and phone numbers match with or without `+91`.
+- **Suggested categories**: bank senders that aren't tagged yet are offered in one tap, grouped by bank. A bank
+  with no category gets a new one named after it ("HDFC Bank"), or an existing category whose name has the bank's
+  name in it. A sender follows the category of its bank's other senders, or of a card it shares with them. Only
+  senders whose messages name a card or account are offered, and nothing is offered when the bank's senders are
+  in different categories. *Add all* takes every suggestion, *Undo* puts things back, and × hides one for good.
 - **Several cards from one sender**: when a sender's messages name more than one card or account (for example
   `HDFCBK` for both a savings account `XX1234` and a credit card `XX5678`), its tag dialog offers
   *Together* (the whole sender in one category) or *Split by card* (each card or account in its own category,

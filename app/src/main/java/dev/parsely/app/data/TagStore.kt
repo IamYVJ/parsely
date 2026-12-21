@@ -44,7 +44,27 @@ class TagStore(context: Context) {
         setBudget(id, null)
     }
 
-    /** Category id to its monthly spending limit. */
+    /** Suggestions the user said no to; see [dev.parsely.app.model.TagSuggestion.dismissKey]. */
+    fun dismissedSuggestions(): Set<String> {
+        val arr = JSONArray(prefs.getString(KEY_DISMISSED, "[]"))
+        return (0 until arr.length()).mapTo(HashSet()) { arr.getString(it) }
+    }
+
+    fun dismissSuggestions(keys: Collection<String>) {
+        val now = dismissedSuggestions() + keys
+        prefs.edit().putString(KEY_DISMISSED, JSONArray(now.sorted()).toString()).apply()
+    }
+
+    /** The categories, tags and seen cards as saved now, to put back with [restoreTagging]. */
+    fun taggingSnapshot(): Map<String, String?> =
+        listOf(KEY_CATEGORIES, KEY_TAGS, KEY_KNOWN).associateWith { prefs.getString(it, null) }
+
+    fun restoreTagging(snapshot: Map<String, String?>) {
+        val e = prefs.edit()
+        snapshot.forEach { (k, v) -> if (v == null) e.remove(k) else e.putString(k, v) }
+        e.apply()
+    }
+
     /** Whether opening the app asks for the fingerprint or screen lock; off unless the user turns it on. */
     fun appLock(): Boolean = prefs.getBoolean(KEY_APP_LOCK, false)
 
@@ -52,6 +72,7 @@ class TagStore(context: Context) {
         prefs.edit().putBoolean(KEY_APP_LOCK, on).apply()
     }
 
+    /** Category id to its monthly spending limit. */
     fun budgets(): Map<String, Double> {
         val o = JSONObject(prefs.getString(KEY_BUDGETS, "{}") ?: "{}")
         return o.keys().asSequence().associateWith { o.getDouble(it) }
@@ -163,6 +184,7 @@ class TagStore(context: Context) {
         const val KEY_COMBINED = "combined"
         const val KEY_BUDGETS = "budgets"
         const val KEY_APP_LOCK = "app_lock"
+        const val KEY_DISMISSED = "dismissed_suggestions"
         const val KEY_LABELS = "labels"
         const val KEY_MERCHANT_LABELS = "merchant_labels"
     }

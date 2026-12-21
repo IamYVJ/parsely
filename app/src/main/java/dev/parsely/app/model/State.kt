@@ -82,6 +82,8 @@ data class UiState(
     val labels: List<Label> = emptyList(),
     /** Merchant key (see [Merchants.key]) to label id. */
     val merchantLabels: Map<String, String> = emptyMap(),
+    /** Tag suggestions the user said no to; see [TagSuggestion.dismissKey]. */
+    val dismissedSuggestions: Set<String> = emptySet(),
 ) {
     fun cardName(senderKey: String, account: String): String = Cards.nameOf(cardNames, senderKey, account)
 

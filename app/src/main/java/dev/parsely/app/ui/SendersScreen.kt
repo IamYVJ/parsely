@@ -60,6 +60,7 @@ fun SendersScreen(
     onBack: () -> Unit,
     onSaveSender: (senderKey: String, edit: SenderEdit, listed: Collection<String>) -> Unit,
     onAddCategory: (name: String) -> Category?,
+    suggestionActions: SuggestionActions = SuggestionActions(),
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SenderFilter.Banks) }
@@ -112,6 +113,7 @@ fun SendersScreen(
                     FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) })
                 }
             }
+            val suggestions = rememberSuggestions(state)
             if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
@@ -121,6 +123,11 @@ fun SendersScreen(
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                    if (suggestions.isNotEmpty() && query.isBlank()) {
+                        item(key = "suggestions") {
+                            SuggestionsCard(state, suggestions, suggestionActions, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        }
+                    }
                     items(shown, key = { it.key }) { s ->
                         SenderRow(s, tagLabel(state, s.key), hasNewCard = state.newCards(s).isNotEmpty(), onClick = { editing = s })
                         HorizontalDivider()

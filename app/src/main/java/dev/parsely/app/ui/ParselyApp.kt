@@ -11,6 +11,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -83,6 +91,26 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
         fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
         BackHandler(enabled = stack.size > 1) { pop() }
         val labelActions = remember(vm) { LabelActions(set = vm::setMerchantLabel, add = vm::addLabelFor) }
+        val snackbar = remember { SnackbarHostState() }
+        val scope = rememberCoroutineScope()
+        val suggestionActions = remember(vm) {
+            SuggestionActions(
+                accept = { groups ->
+                    val before = vm.acceptSuggestions(groups)
+                    val n = groups.sumOf { it.items.size }
+                    scope.launch {
+                        snackbar.currentSnackbarData?.dismiss()
+                        val r = snackbar.showSnackbar(
+                            "Tagged $n sender${if (n == 1) "" else "s"}",
+                            actionLabel = "Undo",
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (r == SnackbarResult.ActionPerformed) vm.undoSuggestions(before)
+                    }
+                },
+                dismiss = vm::dismissSuggestion,
+            )
+        }
 
         when (val screen = stack.last()) {
             Screen.Home -> HomeScreen(
@@ -96,6 +124,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                 onLabels = { push(Screen.Labels) },
                 onSubscriptions = { push(Screen.Subscriptions) },
                 lock = lock,
+                suggestionActions = suggestionActions,
             )
             Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop)
             Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions)
@@ -111,6 +140,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                 onBack = ::pop,
                 onSaveSender = vm::saveSender,
                 onAddCategory = vm::addCategory,
+                suggestionActions = suggestionActions,
             )
             Screen.Combined -> CategoryScreen(
                 state = state,
@@ -147,6 +177,11 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                 }
             }
         }
+        // Above every screen, so Undo stays reachable after the suggestions it undoes are gone.
+        SnackbarHost(
+            snackbar,
+            Modifier.fillMaxSize().navigationBarsPadding().padding(16.dp).wrapContentHeight(Alignment.Bottom),
+        )
     }
 }
 
