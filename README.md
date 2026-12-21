@@ -12,7 +12,7 @@ optional app lock. The only way data leaves is a CSV export that you share yours
 
 Website: https://iamyvj.github.io/parsely/
 
-1. Download `parsely-0.3.0.apk` from the [latest release](../../releases/latest) on your phone.
+1. Download `parsely-0.4.0.apk` from the [latest release](../../releases/latest) on your phone.
 2. Open it and allow installing from that source. Google Play Protect may warn because the app reads SMS
    and is not from the Play Store; choose **Install anyway**.
 3. Open Parsely and allow SMS access.
