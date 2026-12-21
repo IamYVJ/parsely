@@ -43,7 +43,14 @@ fun rememberSuggestions(state: UiState): List<SuggestionGroup> =
 
 /** Bank senders found in the messages, each group one tap away from its category. */
 @Composable
-fun SuggestionsCard(state: UiState, groups: List<SuggestionGroup>, actions: SuggestionActions, modifier: Modifier = Modifier) {
+fun SuggestionsCard(
+    state: UiState,
+    groups: List<SuggestionGroup>,
+    actions: SuggestionActions,
+    modifier: Modifier = Modifier,
+    /** How to tag by hand from where the card is shown. */
+    otherwise: String = "use Tag senders",
+) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
@@ -59,7 +66,7 @@ fun SuggestionsCard(state: UiState, groups: List<SuggestionGroup>, actions: Sugg
                 )
             }
             Text(
-                "Found from the bank names of your senders. Add one, or use Tag senders to choose yourself.",
+                "Found from the bank names of your senders. Add one, or $otherwise to choose yourself.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.padding(end = 8.dp, top = 4.dp),

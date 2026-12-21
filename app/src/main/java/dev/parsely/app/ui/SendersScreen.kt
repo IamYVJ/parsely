@@ -125,7 +125,11 @@ fun SendersScreen(
                 LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                     if (suggestions.isNotEmpty() && query.isBlank()) {
                         item(key = "suggestions") {
-                            SuggestionsCard(state, suggestions, suggestionActions, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                            SuggestionsCard(
+                                state, suggestions, suggestionActions,
+                                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                otherwise = "tap a sender below",
+                            )
                         }
                     }
                     items(shown, key = { it.key }) { s ->
