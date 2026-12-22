@@ -230,6 +230,66 @@ class TransactionParserTest {
         assertNull(p("Your transaction of INR 5,000 at XYZ STORE on HSBC card ending 1234 was declined due to insufficient limit."))
     }
 
+    @Test fun adviceAboutOtpsDoesNotHideAPayment() {
+        for (advice in listOf(
+            "Never share your OTP, PIN or CVV with anyone.",
+            "Do not share OTP with anyone.",
+            "Bank never asks for OTP.",
+            "OTP/PIN should never be shared.",
+            "Beware: sharing your OTP can lead to fraud.",
+        )) {
+            val t = p("Rs 2,000 debited from A/c XX1234 on 05-Dec-26 at ATM. $advice")
+            assertEquals(advice, 2000.0, t!!.amount, 0.001)
+            assertEquals(TxnType.DEBIT, t.type)
+        }
+    }
+
+    @Test fun realOtpsAreStillSkipped() {
+        assertNull(p("123456 is OTP for txn of Rs.500 at AMAZON on card XX1234, do not share it with anyone"))
+        assertNull(p("OTP for purchase of Rs 500 at AMAZON on card XX1234 is 123456. Never share your OTP with anyone."))
+        assertNull(p("Use 123456 as your One Time Password for payment of Rs 500 from A/c XX1234. Bank never calls for OTP."))
+        assertNull(p("OTP is 1234 for txn of Rs 500 on card XX1234 and should not be shared"))
+        assertNull(p("If you are making a txn of Rs 500 on card XX1234, OTP is 123456"))
+    }
+
+    @Test fun aFailureThatMightHaveBeenDoesNotHideAPayment() {
+        val t = p("Rs.500.00 debited from a/c XX1234 on 05-12-26 to VPA shop@ybl. Not you? Call 18002586161 if transaction failed")!!
+        assertEquals(500.0, t.amount, 0.001)
+        assertEquals("shop@ybl", t.counterparty)
+    }
+
+    @Test fun failedPaymentsAreStillSkipped() {
+        assertNull(p("Your UPI payment of Rs 500 from A/c XX1234 failed. If not done by you, call 18002586161"))
+        assertNull(p("Txn of Rs 500 on card XX1234 was unsuccessful. If debited, it will be reversed in 3 days."))
+        assertNull(p("Your txn of Rs 500 on card XX1234 failed. Any amount debited will be credited back in 3 days."))
+        assertNull(p("If your txn of Rs 500 on card XX1234 has failed, the amount will be refunded."))
+    }
+
+    @Test fun aFailedPaymentGivenBackIsARefund() {
+        val t = p("Dear Customer, Rs 450.00 debited from A/c XX123 on 05-Dec-26 for a failed UPI txn has been reversed and credited.")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertEquals(true, t.refund)
+    }
+
+    @Test fun aDueDateDoesNotHideAPaymentMade() {
+        assertEquals(TxnType.DEBIT, p("Rs 1,299 debited from A/c XX1234 for Airtel bill due on 05-12-26. Avl Bal Rs 9000")!!.type)
+        assertEquals(12500.0, p("EMI of Rs 12,500.00 due on 05-12-26 for loan 1234 has been debited from your A/c XX5678.")!!.amount, 0.001)
+        val paid = p("Payment of Rs 5,000 received on your credit card XX1234. Total due now Rs 0.")!!
+        assertEquals(TxnType.CREDIT, paid.type)
+        assertEquals(5000.0, paid.amount, 0.001)
+    }
+
+    @Test fun billsAreStillSkipped() {
+        assertNull(p("Payment of Rs 5,000 for card XX1234 is due on 05-01-27. Ignore if already debited from your A/c."))
+        assertNull(p("Total amount due on card XX1234 is Rs 5,000, due date 05-01-27. It will be debited from A/c XX5678."))
+    }
+
+    @Test fun aWordOnTheNextPaymentDoesNotHideThisOne() {
+        val t = p("Rs. 649 deducted for NETFLIX mandate on HDFC Bank Credit Card xx1234. Next payment will be charged on 05-01-27.")!!
+        assertEquals(649.0, t.amount, 0.001)
+        assertNull(p("Rs 649 will be debited on 05-01-27 from card XX1234. Last month Rs 649 was debited from your card."))
+    }
+
     @Test fun noAmountIgnored() {
         assertNull(p("Your card ending 1234 has been dispatched."))
     }

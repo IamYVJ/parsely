@@ -34,14 +34,43 @@ object TransactionParser {
         """(?i)(?:bal(?:ance)?|avl\.?|avbl\.?|available|lmt|limit|outstanding|due)\W{0,3}(?:[A-Za-z.]+\W{0,3}){0,3}$""",
     )
 
+    /** Messages that never move money: sign-in codes, loan offers, requests to pay. */
     private val ignoreRx = Regex(
         """(?i)\b(otp|one[- ]time password|verification code|passcode|""" +
-            """will be (?:debited|credited|charged|deducted)|""" +
-            """(?:minimum|total) (?:amount )?due|is due|due (?:date|on|by)|statement (?:is|has been) generated|""" +
             """pre-?approved|apply now|loan of upto|""" +
-            """request(?:ed)? (?:money|payment)|has requested|collect request|""" +
-            """declined|failed|unsuccessful|not been processed)\b""",
+            """request(?:ed)? (?:money|payment)|has requested|collect request)\b""",
     )
+
+    // Advice about OTPs ("Never share your OTP or PIN with anyone") says nothing about the payment above it.
+    // The code itself ("123456 is your OTP, do not share it") is still there once the advice is taken out.
+    private val adviceRx = Regex(
+        """(?i)\b(?:never|do not|don'?t|not|no one|nobody)\s+(?:[a-z]+\s+){0,3}(?:share|disclose|reveal|give|tell|asks?|call(?:s|ed)?)\b[^.!?;]*|""" +
+            """\b(?:otp|pin|cvv|password)[a-z/, ]{0,30}\b(?:should|must)\s+(?:never|not)\s+be\s+(?:shared|disclosed|revealed)\b|""" +
+            """\bsharing\s+(?:[a-z/,]+\s+){0,4}(?:otp|pin|cvv|password)\b[^.!?;]*""",
+    )
+
+    // "Call 1800... if the transaction failed", "ignore if already debited": what might be, not what happened.
+    private val conditionRx = Regex("""(?i)\b(?:if|in case|incase|unless)\b[^.!?;]*""")
+
+    private val failedRx = Regex("""(?i)\b(?:declined|failed|unsuccessful|not been processed)\b""")
+    // "Rs 450 debited for a failed txn has been reversed": the money is back.
+    private val failedAndReversedRx = Regex(
+        """(?i)\bfailed\b.*\b(?:has|have) been (?:successfully )?(?:reversed|refunded|credited back)\b""",
+    )
+
+    private val futureRx = Regex("""(?i)\bwill be (?:debited|credited|charged|deducted)\b""")
+    private val dueRx = Regex(
+        """(?i)\b(?:(?:minimum|total) (?:amount )?due|is due|due (?:date|on|by)|statement (?:is|has been) generated)\b""",
+    )
+
+    // Money that has moved, so a due date or a word on the next payment beside it doesn't matter.
+    private val movedRx = Regex(
+        """(?i)(?<!\bbe )(?<!\bauto[- ])\b(?:debited|deducted|credited|withdrawn|spent)\s+(?:from|to|with|by|for|on|at|in|via)\b|""" +
+            """\b(?:has|have) been (?:successfully )?(?:debited|deducted|credited|withdrawn)\b|""" +
+            """\bpayment of $CUR\s*[0-9][0-9,.]*\s+(?:(?:has been|is|was)\s+)?(?:successfully\s+)?received\b""",
+    )
+    // Not the dot in "Rs. 500" or "A/c no. XX1234".
+    private val sentenceEnd = Regex("""(?i)(?<!\b(?:rs|inr|amt|min|no|avl|avbl|bal|dt|mr|mrs|ms|dr|ref))[.;!?]\s+""")
 
     // "Congratulations!" is usually an offer, but banks also use it for cashback that has landed.
     private val promoRx = Regex("""(?i)\bcongratulations\b""")
@@ -122,7 +151,7 @@ object TransactionParser {
 
     fun parse(body: String, senderKey: String? = null): Transaction? {
         val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
-        if (ignoreRx.containsMatchIn(text)) return null
+        if (isNotice(text)) return null
         if (promoRx.containsMatchIn(text) && !landedRx.containsMatchIn(text)) return null
 
         val lower = text.lowercase()
@@ -140,7 +169,8 @@ object TransactionParser {
         val cardPayment = cardPaymentRx.containsMatchIn(text)
         // "Your txn of Rs 450 has been reversed": the debit words describe the purchase being undone.
         val refund = !cardPayment && refundRx.containsMatchIn(text) &&
-            !pendingRx.containsMatchIn(text) && !notRefundRx.containsMatchIn(text)
+            !pendingRx.containsMatchIn(text) &&
+            (!notRefundRx.containsMatchIn(text) || failedAndReversedRx.containsMatchIn(text))
         val type = when {
             cardPayment || refund -> TxnType.CREDIT
             creditAt < 0 -> TxnType.DEBIT
@@ -166,6 +196,25 @@ object TransactionParser {
             balance = balance,
             refund = refund,
         )
+    }
+
+    /**
+     * Whether the message moves no money: an OTP, a request, a declined payment, a bill, or a debit
+     * still to come. Only what is said of the payment counts, not the advice banks add at the end.
+     */
+    private fun isNotice(text: String): Boolean {
+        if (ignoreRx.containsMatchIn(text.replace(adviceRx, " "))) return true
+        val said = text.replace(conditionRx, " ")
+        // Nothing but a condition: "If your txn of Rs 500 failed, it will be refunded".
+        if (said != text && !amountRx.containsMatchIn(said) && !amountAfterRx.containsMatchIn(said)) return true
+        if (failedRx.containsMatchIn(said) && (!failedAndReversedRx.containsMatchIn(said) || pendingRx.containsMatchIn(said))) return true
+
+        val sentences = said.split(sentenceEnd)
+        val moved = sentences.indexOfFirst { movedRx.containsMatchIn(it) && !futureRx.containsMatchIn(it) }
+        val future = sentences.indexOfFirst { futureRx.containsMatchIn(it) }
+        // "Rs 649 deducted ... Next payment will be charged on 05-01-27" is a payment; the other way round it isn't.
+        if (future >= 0 && (moved < 0 || future < moved)) return true
+        return moved < 0 && dueRx.containsMatchIn(said)
     }
 
     private data class Amount(val value: Double, val currency: String, val start: Int, val isBalance: Boolean)
