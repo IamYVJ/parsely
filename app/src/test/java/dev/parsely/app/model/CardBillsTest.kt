@@ -80,6 +80,27 @@ class CardBillsTest {
         assertTrue(b.isPaid)
     }
 
+    @Test fun oneBanksSenderIdsShareACard() {
+        // Statement from HDFCBK, a reminder and the payment alert from HDFCBN: one bill, paid.
+        val entries = state(
+            bill(today.minusDays(10), 5000.0, today.plusDays(10)),
+            bill(today.minusDays(4), 5000.0, today.plusDays(10), sender = "HDFCBN"),
+            credit(today.minusDays(3), 5000.0, sender = "HDFCBN"),
+        ).entries
+        val s = state(*entries.toTypedArray()).copy(tags = mapOf("HDFCBK" to "c", "HDFCBN" to "c"))
+        val b = s.cardBills(today).single()
+        assertTrue(b.isPaid)
+        assertEquals("HDFCBN|XX1234", b.cardKey)
+    }
+
+    @Test fun anotherBanksCardWithTheSameNumberStaysApart() {
+        val s = state(
+            bill(today.minusDays(10), 5000.0, today.plusDays(10)),
+            credit(today.minusDays(3), 5000.0, sender = "HSBCIN"),
+        )
+        assertFalse(s.cardBills(today).single().isPaid)
+    }
+
     @Test fun aReminderAfterPaymentKeepsTheBillPaid() {
         // Statement, payment, then a reminder for the same amount: still paid.
         val b = state(

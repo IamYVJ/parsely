@@ -87,4 +87,15 @@ class LinksTest {
             assertEquals(list[1].sms.body, mapOf("INR" to 500.0), linkEntries(list).totals().moved)
         }
     }
+
+    @Test fun aRefundFromTheBanksOtherSenderIdIsMatched() {
+        val spent = e("AD-ICICIB-S", 0, "INR 799.00 spent using ICICI Bank Card XX1234 on 01-Dec-26 on FLIPKART.")
+        val back = e("AD-ICICIT-S", 90, "Refund of Rs 799.00 from FLIPKART has been credited to your card ending 1234.")
+        val t = linkEntries(listOf(spent, back)).totals()
+        assertEquals(mapOf("INR" to 0.0), t.spent)
+        assertEquals(emptyMap<String, Double>(), t.received)
+        // Another bank's card with the same last digits is another card.
+        val other = e("AD-HDFCBK-S", 90, "Refund of Rs 799.00 from FLIPKART has been credited to your card ending 1234.")
+        assertEquals(mapOf("INR" to 799.0), linkEntries(listOf(spent, other)).totals().received)
+    }
 }

@@ -24,7 +24,7 @@ fun linkEntries(entries: List<Entry>): List<Entry> {
         entries.mapNotNull { e ->
             e.txn?.takeIf { e.sms.id !in pairs }?.let {
                 RefundCandidate(
-                    e.sms.id, e.senderKey, e.sms.date, it.type, it.amount, it.currency, e.account,
+                    e.sms.id, e.bank, e.sms.date, it.type, it.amount, it.currency, e.account,
                     it.counterparty?.let { n -> Merchants.key(n) }?.ifEmpty { null }, it.refund,
                 )
             }

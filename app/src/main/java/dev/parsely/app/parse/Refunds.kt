@@ -3,7 +3,7 @@ package dev.parsely.app.parse
 /** What [Refunds.match] needs to know about a transaction. */
 data class RefundCandidate(
     val id: Long,
-    /** The sender key; a refund that names no card is matched among this sender's purchases. */
+    /** The bank, or the sender key for anyone else; a refund that names no card is matched among its purchases. */
     val sender: String,
     /** Epoch millis. */
     val date: Long,
@@ -20,7 +20,7 @@ data class RefundCandidate(
 
 /**
  * Finds the purchase each refund gives money back for: an earlier debit on the same card (or from
- * the same sender, when the refund names no card), in the same currency, at most [WINDOW_MS] before it.
+ * the same bank, when the refund names no card), in the same currency, at most [WINDOW_MS] before it.
  *
  * A purchase of the same amount is picked first, the same merchant's before others, then the
  * closest. Failing that, a refund may be part of a larger purchase, but only one with exactly the

@@ -59,8 +59,8 @@ Website: https://iamyvj.github.io/parsely/
   or pick one card to see only its transactions.
 - **Card bills**: statements and payment reminders ("total due, minimum due, due date") for cards in your
   categories show on Home: what is left to pay and by when. Credits on that card after the bill arrived count as
-  payments, so the bill turns *Paid* once they cover it. A credit that names no card counts when the sender has
-  bills for only one card. Unpaid bills stay for 75 days; paid ones until a week after their due date.
+  payments, so the bill turns *Paid* once they cover it. A credit that names no card counts when the bank has
+  bills for only one card. A bank that sends bills and payment alerts from different sender IDs counts as one. Unpaid bills stay for 75 days; paid ones until a week after their due date.
 - **Budgets**: *Set monthly budget* in a category's menu sets a spending limit in rupees. Home and the
   category's month view show a bar of how much is spent, with what is left or how far over it is.
 - **Top merchants**: a category lists where the money went in the period or card shown: spending per merchant,
@@ -71,7 +71,7 @@ Website: https://iamyvj.github.io/parsely/
   spending per label for the period picked, with unlabelled merchants last so you can label them from there.
   Transfers between your own accounts are left out.
 - **Refunds**: a refund or reversal is matched to the purchase it gives money back for: an earlier debit on the
-  same card (or from the same sender, when the refund names no card) within 60 days, of the same amount, or part
+  same card (or from the same bank, when the refund names no card) within 60 days, of the same amount, or part
   of a larger purchase at the same merchant. A matched refund lowers Spent in the month it arrives rather than
   adding to Received, and comes off its merchant and label; the purchase shows *Refunded*. A refund with no
   purchase found (such as a tax refund) stays under Received. Notices that a refund "will be credited" are not

@@ -9,7 +9,7 @@ import kotlin.math.max
 
 /** A card's latest bill and what has been paid towards it since. */
 data class CardBill(
-    /** Sender and card, as [cardKey]. */
+    /** Sender and card, as [cardKey], of the latest message about the bill. */
     val cardKey: String,
     val bill: Bill,
     /** When the statement, or the first reminder for this bill, arrived. Payments count from here. */
@@ -45,14 +45,16 @@ private const val SHOW_PAID_DAYS = 7L
  * soonest due first, then recently paid ones. Older bills are left out.
  *
  * Payments are credits on the same card after the bill arrived. A credit that names no card counts
- * when the sender has bills for only one card ("Payment received towards your credit card").
+ * when the bank has bills for only one card ("Payment received towards your credit card"). A bank may
+ * send the statement and the payment alert from different sender IDs, so cards are told apart by bank.
  */
 fun UiState.cardBills(today: LocalDate): List<CardBill> {
     val billEntries = entries.filter { it.bill != null && categoryOf(it) != null }
     if (billEntries.isEmpty()) return emptyList()
-    val cardsBySender = billEntries.groupBy { it.senderKey }.mapValues { (_, es) -> es.map { it.cardKey() }.toSet() }
+    val cardsByBank = billEntries.groupBy { it.bank }.mapValues { (_, es) -> es.map { it.account }.toSet() }
 
-    val out = billEntries.groupBy { it.cardKey() }.map { (key, list) ->
+    val out = billEntries.groupBy { it.bank to it.account }.map { (card, list) ->
+        val (bank, account) = card
         // Newest first, as entries are.
         val latest = list.first()
         val bill = latest.bill!!
@@ -69,14 +71,14 @@ fun UiState.cardBills(today: LocalDate): List<CardBill> {
             dueDate = dueDate ?: b.dueDate
             minimum = minimum ?: b.minimumDue
         }
-        val onlyCard = cardsBySender[latest.senderKey]?.size == 1
+        val onlyCard = cardsByBank[bank]?.size == 1
         val paid = entries.filter { e ->
             val t = e.txn ?: return@filter false
             // A refund gives back spending; it is not a payment towards the bill.
             t.type == TxnType.CREDIT && !t.refund && t.currency == bill.currency && e.sms.date >= since &&
-                e.senderKey == latest.senderKey && (e.cardKey() == key || (onlyCard && e.account == null))
+                e.bank == bank && (e.account == account || (onlyCard && e.account == null))
         }.sumOf { it.txn!!.amount }
-        CardBill(key, bill.copy(dueDate = dueDate, minimumDue = minimum), since, paid)
+        CardBill(latest.cardKey(), bill.copy(dueDate = dueDate, minimumDue = minimum), since, paid)
     }
 
     val todayMs = today.toEpochDay() * DAY_MS
