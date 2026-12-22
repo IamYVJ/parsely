@@ -538,12 +538,13 @@ internal fun refundNote(entry: Entry): String? {
     return if (entry.refunded >= t.amount - 0.5) "Refunded" else "${money(entry.refunded, t.currency)} refunded"
 }
 
-/** Says that Spent is after refunds, when any were taken off. */
+/** Says that Spent is after refunds, when any were taken off, and how much was left over once it reached zero. */
 @Composable
 internal fun RefundedNote(totals: Totals) {
     if (totals.refunded.isEmpty()) return
     Text(
-        "Spent is after ${moneyMap(totals.refunded)} of refunds",
+        "Spent is after ${moneyMap(totals.refunded)} of refunds" +
+            if (totals.refundedOver.isNotEmpty()) ", ${moneyMap(totals.refundedOver)} more than was spent" else "",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

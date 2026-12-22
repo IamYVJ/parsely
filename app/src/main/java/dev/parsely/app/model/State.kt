@@ -160,6 +160,11 @@ data class Totals(
     val moved: Map<String, Double> = emptyMap(),
     /** Refunds matched to a purchase, taken off [spent] instead of added to [received]. */
     val refunded: Map<String, Double> = emptyMap(),
+    /**
+     * The part of [refunded] beyond what was spent, when the purchase was in an earlier period. [spent]
+     * stops at zero, so months add up to their year only once this is taken off.
+     */
+    val refundedOver: Map<String, Double> = emptyMap(),
 )
 
 /**
@@ -188,6 +193,11 @@ fun List<Entry>.totals(): Totals {
         }
         bucket[t.currency] = (bucket[t.currency] ?: 0.0) + t.amount
     }
-    for ((currency, amount) in refunded) spent[currency] = maxOf(0.0, (spent[currency] ?: 0.0) - amount)
-    return Totals(spent, received, count, moved, refunded)
+    val over = HashMap<String, Double>()
+    for ((currency, amount) in refunded) {
+        val net = (spent[currency] ?: 0.0) - amount
+        spent[currency] = maxOf(0.0, net)
+        if (net <= -0.005) over[currency] = -net
+    }
+    return Totals(spent, received, count, moved, refunded, over)
 }

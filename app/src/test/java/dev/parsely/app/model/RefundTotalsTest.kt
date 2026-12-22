@@ -70,6 +70,24 @@ class RefundTotalsTest {
         assertEquals(0.0, list.drop(1).totals().spent["INR"]!!, 0.001)
     }
 
+    @Test fun whatARefundLeavesOverIsKept() {
+        // 5,000 spent in one month, refunded in the next, where 1,000 was spent.
+        val list = linkEntries(
+            listOf(
+                e(TxnType.DEBIT, 5000.0, 0, "Croma"),
+                e(TxnType.CREDIT, 5000.0, 35, "Croma", refund = true),
+                e(TxnType.DEBIT, 1000.0, 36, "Swiggy"),
+            ),
+        )
+        val first = list.take(1).totals()
+        val second = list.drop(1).totals()
+        val both = list.totals()
+        assertEquals(0.0, second.spent["INR"]!!, 0.001)
+        assertEquals(4000.0, second.refundedOver["INR"]!!, 0.001)
+        assertEquals(both.spent["INR"]!!, first.spent["INR"]!! + second.spent["INR"]!! - second.refundedOver["INR"]!!, 0.001)
+        assertEquals(emptyMap<String, Double>(), both.refundedOver)
+    }
+
     @Test fun refundsComeOffTheirMerchant() {
         val list = linkEntries(
             listOf(

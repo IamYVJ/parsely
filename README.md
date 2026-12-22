@@ -73,7 +73,8 @@ Website: https://iamyvj.github.io/parsely/
 - **Refunds**: a refund or reversal is matched to the purchase it gives money back for: an earlier debit on the
   same card (or from the same bank, when the refund names no card) within 60 days, of the same amount, or part
   of a larger purchase at the same merchant. A matched refund lowers Spent in the month it arrives rather than
-  adding to Received, and comes off its merchant and label; the purchase shows *Refunded*. A refund with no
+  adding to Received, and comes off its merchant and label; the purchase shows *Refunded*. When refunds come to
+  more than was spent, Spent is ₹0 and a line under it says how much more. A refund with no
   purchase found (such as a tax refund) stays under Received. Notices that a refund "will be credited" are not
   counted as refunds, and a refund is never taken for a card bill payment or a transfer.
 - **Subscriptions**: *Subscriptions* in Home's menu lists payments charged about once a month at one merchant
