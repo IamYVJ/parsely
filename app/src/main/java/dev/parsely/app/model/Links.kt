@@ -13,7 +13,9 @@ import dev.parsely.app.parse.Transfers
 fun linkEntries(entries: List<Entry>): List<Entry> {
     val pairs = Transfers.pair(
         entries.mapNotNull { e ->
-            e.txn?.takeIf { !it.refund }?.let { TransferCandidate(e.sms.id, e.sms.date, it.type, it.amount, it.currency, e.account) }
+            e.txn?.takeIf { !it.refund }?.let {
+                TransferCandidate(e.sms.id, e.sms.date, it.type, it.amount, it.currency, e.account, e.bank, it.cardPayment)
+            }
         },
     )
     val refunds = Refunds.match(

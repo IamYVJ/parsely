@@ -7,6 +7,7 @@ import dev.parsely.app.data.Label
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Sms
 import dev.parsely.app.data.Tags
+import dev.parsely.app.parse.Banks
 import dev.parsely.app.parse.Bill
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TxnType
@@ -41,6 +42,9 @@ data class RefundLink(
     /** The purchase's merchant, as its message names it. */
     val merchant: String?,
 )
+
+/** The bank that sent this, or the sender itself when it isn't a known bank: one bank uses several sender IDs. */
+val Entry.bank: String get() = Banks.ofSender(senderKey) ?: senderKey
 
 /** Whether this is a refund matched to a purchase: it lowers spending instead of adding to what came in. */
 val Entry.isMatchedRefund: Boolean get() = refundOf != null && txn?.type == TxnType.CREDIT

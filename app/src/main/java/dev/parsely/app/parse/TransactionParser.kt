@@ -14,6 +14,8 @@ data class Transaction(
     val balance: Double?,
     /** A credit that gives back money spent: a refund, reversal or chargeback. Never a cashback. */
     val refund: Boolean = false,
+    /** Money that clears a credit card bill: coming in to the card, or going out of the account that pays it. */
+    val cardPayment: Boolean = false,
 )
 
 /**
@@ -131,6 +133,9 @@ object TransactionParser {
     // The same words from the bank the bill is paid from: "Your payment of Rs 500 from A/c XX1234 towards your
     // HSBC Credit Card is successful". That is money going out, unless the card says it has received it.
     private val paidFromAccountRx = Regex("""(?i)\bfrom\s+(?:your\s+)?(?:[a-z.]+\s+){0,4}(?:a/c|acct|account)\b.*\bcard\b""")
+    private val paysCardRx = Regex(
+        """(?i)\b(?:debited|deducted|paid|sent)\b.*\b(?:towards|for|to)\b[^.;]{0,30}\bcredit card\b""",
+    )
     private val receivedRx = Regex("""(?i)\breceived\b""")
 
     // Confirmations that money sent has arrived: "credited to beneficiary RAVI", "RAVI's beneficiary a/c has been credited".
@@ -220,6 +225,9 @@ object TransactionParser {
             else -> TxnType.CREDIT
         }
 
+        val paysCard = type == TxnType.DEBIT && (paysCardRx.containsMatchIn(text) ||
+            (cardPaymentRx.containsMatchIn(text) && paidFromAccountRx.containsMatchIn(text)))
+
         val amounts = findAmounts(text)
         val txnAmount = amounts.firstOrNull { !it.isBalance } ?: return null
         if (txnAmount.value <= 0.0) return null
@@ -230,10 +238,12 @@ object TransactionParser {
             amount = txnAmount.value,
             currency = txnAmount.currency,
             // A card bill payment has no merchant; any "for ..." in it is boilerplate.
-            counterparty = if (cardPayment) null else counterparty(text, type),
+            counterparty = if (cardPayment) null
+            else counterparty(text, type)?.takeUnless { paysCard && it.equals("credit", ignoreCase = true) },
             account = accountOf(text, senderKey),
             balance = balance,
             refund = refund,
+            cardPayment = cardPayment || paysCard,
         )
     }
 

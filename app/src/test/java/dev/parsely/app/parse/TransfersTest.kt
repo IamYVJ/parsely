@@ -15,6 +15,23 @@ class TransfersTest {
         assertEquals(mapOf(1L to 2L, 2L to 1L), pairs)
     }
 
+    @Test fun aCardPaymentNamingNoCardPairsAcrossBanks() {
+        val debit = c(1, 0, TxnType.DEBIT, 12000.0, "XX1").copy(bank = "HDFC")
+        val paid = c(2, 1, TxnType.CREDIT, 12000.0, null).copy(bank = "INDUSIND", cardPayment = true)
+        assertEquals(mapOf(1L to 2L, 2L to 1L), Transfers.pair(listOf(debit, paid)))
+        // Any other credit without an account says too little.
+        assertEquals(emptyMap<Long, Long>(), Transfers.pair(listOf(debit, paid.copy(cardPayment = false))))
+    }
+
+    @Test fun atOneBankTheDebitMustSayItPaysACard() {
+        // A 12,000 purchase on the card, then a payment of 12,000 to it: the purchase is still spending.
+        val purchase = c(1, 0, TxnType.DEBIT, 12000.0, "XX7").copy(bank = "HDFC")
+        val paid = c(2, 5, TxnType.CREDIT, 12000.0, null).copy(bank = "HDFC", cardPayment = true)
+        assertEquals(emptyMap<Long, Long>(), Transfers.pair(listOf(purchase, paid)))
+        val savings = c(3, 4, TxnType.DEBIT, 12000.0, "XX1").copy(bank = "HDFC", cardPayment = true)
+        assertEquals(mapOf(2L to 3L, 3L to 2L), Transfers.pair(listOf(purchase, paid, savings)))
+    }
+
     @Test fun refundOnTheSameCardDoesNotPair() {
         val pairs = Transfers.pair(
             listOf(c(1, 0, TxnType.DEBIT, 500.0, "XX1"), c(2, 5, TxnType.CREDIT, 500.0, "XX1")),
