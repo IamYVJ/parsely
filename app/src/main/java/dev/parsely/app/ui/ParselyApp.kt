@@ -36,8 +36,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -49,15 +52,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.parsely.app.model.*
 
-sealed interface Screen {
-    data object Home : Screen
-    data object Senders : Screen
-    data class CategoryDetail(val id: String) : Screen
-    data object Combined : Screen
-    data object Search : Screen
-    data object Labels : Screen
-    data object Subscriptions : Screen
-}
+/** The open screens, Home first. Saved, so turning the phone or a trip to another app doesn't lose the place. */
+@Composable
+internal fun rememberScreens(): SnapshotStateList<Screen> = rememberSaveable(
+    saver = listSaver<SnapshotStateList<Screen>, String>(
+        save = { screens -> screens.map { it.key } },
+        restore = { keys -> keys.map { Screen.parse(it) }.toMutableStateList() },
+    ),
+) { mutableStateListOf<Screen>(Screen.Home) }
 
 @Composable
 fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), lock: LockControl = LockControl()) {
@@ -86,7 +88,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
         }
 
         val state by vm.state.collectAsStateWithLifecycle()
-        val stack = remember { mutableStateListOf<Screen>(Screen.Home) }
+        val stack = rememberScreens()
         fun push(s: Screen) = stack.add(s)
         fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
         BackHandler(enabled = stack.size > 1) { pop() }
