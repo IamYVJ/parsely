@@ -82,10 +82,11 @@ Website: https://iamyvj.github.io/parsely/
   more than was spent, Spent is ₹0 and a line under it says how much more. A refund with no
   purchase found (such as a tax refund) stays under Received. Notices that a refund "will be credited" are not
   counted as refunds, and a refund is never taken for a card bill payment or a transfer.
-- **Subscriptions**: *Subscriptions* in Home's menu lists payments charged about once a month at one merchant
-  (25 to 35 days apart, at least three in a row, within 10% of the last amount), with when the next charge is
-  expected and the monthly total. Frequent orders from one shop don't count. A plan with no charge for more than
-  10 days past its expected date moves to *May have stopped*, and drops out four months later.
+- **Subscriptions**: *Subscriptions* in Home's menu lists payments charged about every month, three months or
+  year at one merchant (25 to 35, 80 to 100 or 350 to 380 days apart, within 10% of the last amount), with when the
+  next charge is expected and a total for each. It takes three charges in a row to find one, or two for a yearly plan.
+  Frequent orders from one shop don't count. A plan with no charge for more than 10 days past its expected date (20 if
+  paid every three months, 30 if yearly) moves to *May have stopped*, and drops out about four months later.
 - **Export to CSV**: a category's menu shares the transactions shown (the period, the card picked and
   the merchant picked) as a CSV file, through Android's share sheet, so you choose where it goes. Columns: date,
   time, type, amount, currency, merchant, card, sender, category, label and a note for transfers and refunds.

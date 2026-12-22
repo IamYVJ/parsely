@@ -76,4 +76,46 @@ class SubscriptionsTest {
         val list = (2 downTo 0).map { pay(LocalDate.of(2026, 12, 1).minusMonths(it.toLong()), "Employer", 50000.0, TxnType.CREDIT) }
         assertEquals(emptyList<Subscription>(), list.subscriptions(today))
     }
+
+    @Test fun findsAQuarterlyPlan() {
+        val list = listOf(6L, 3L, 0L).map { pay(LocalDate.of(2026, 11, 10).minusMonths(it), "ACT Fibernet", 2400.0) }
+        val s = list.subscriptions(today).single()
+        assertEquals(Cadence.QUARTERLY, s.cadence)
+        assertEquals(LocalDate.of(2027, 2, 10), s.next)
+        assertEquals(emptyList<Subscription>(), list.drop(1).subscriptions(today)) // two could be chance
+    }
+
+    @Test fun findsAYearlyPlanFromTwoCharges() {
+        val list = listOf(pay(LocalDate.of(2025, 11, 2), "Amazon Prime", 1499.0), pay(LocalDate.of(2026, 11, 2), "Amazon Prime", 1499.0))
+        val s = list.subscriptions(today).single()
+        assertEquals(Cadence.YEARLY, s.cadence)
+        assertEquals(LocalDate.of(2027, 11, 2), s.next)
+        assertEquals(emptyList<Subscription>(), list.take(1).subscriptions(today))
+    }
+
+    @Test fun aShopUsedInBetweenIsNotAYearlyPlan() {
+        val list = listOf(LocalDate.of(2025, 11, 2) to 1499.0, LocalDate.of(2026, 2, 9) to 300.0, LocalDate.of(2026, 6, 20) to 720.0, LocalDate.of(2026, 11, 2) to 1499.0)
+            .map { (d, a) -> pay(d, "Amazon", a) }
+        assertEquals(emptyList<Subscription>(), list.subscriptions(today))
+    }
+
+    @Test fun aLongMonthlyPlanStaysMonthly() {
+        val s = monthly("NETFLIX", 649.0, 26, LocalDate.of(2026, 12, 5)).subscriptions(today).single()
+        assertEquals(Cadence.MONTHLY, s.cadence)
+        assertEquals(26, s.charges.size)
+    }
+
+    @Test fun aRarerPlanMayBeLaterBeforeItCountsAsStopped() {
+        val yearly = Subscription("K", "K", 1.0, "INR", listOf(pay(today, "K", 1.0)), today.minusDays(25), Cadence.YEARLY)
+        assertFalse(yearly.mayHaveStopped(today))
+        assertFalse(yearly.copy(next = today.minusDays(30)).mayHaveStopped(today))
+        assertTrue(yearly.copy(next = today.minusDays(31)).mayHaveStopped(today))
+        assertTrue(yearly.copy(cadence = Cadence.QUARTERLY).mayHaveStopped(today))
+    }
+
+    @Test fun theMostFrequentComeFirst() {
+        val list = monthly("NETFLIX", 199.0, 3, LocalDate.of(2026, 12, 5)) + monthly("SIP", 5000.0, 3, LocalDate.of(2026, 12, 7)) +
+            listOf(pay(LocalDate.of(2025, 11, 2), "LIC", 30000.0), pay(LocalDate.of(2026, 11, 2), "LIC", 30000.0))
+        assertEquals(listOf("SIP", "NETFLIX", "LIC"), list.subscriptions(today).map { it.name })
+    }
 }

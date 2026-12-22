@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.parsely.app.model.Cadence
 import dev.parsely.app.model.Subscription
 import dev.parsely.app.model.UiState
 import dev.parsely.app.model.localDate
@@ -40,7 +41,7 @@ import dev.parsely.app.model.subscriptions
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** Payments that recur every month in the user's categories, with when the next one is due. */
+/** Payments that recur every month, three months or year in the user's categories, with when the next one is due. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubscriptionsScreen(state: UiState, onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
@@ -66,16 +67,19 @@ fun SubscriptionsScreen(state: UiState, onBack: () -> Unit, today: LocalDate = L
             when {
                 state.loading -> item { Hint("Loading messages…") }
                 subs.isEmpty() -> item {
-                    Hint("No subscriptions found. A payment shows here once it has been charged three months in a row, at about the same amount.")
+                    Hint("No subscriptions found. A payment shows here once it has been charged at about the same amount three times, a month or three months apart, or twice, a year apart.")
                 }
             }
             if (active.isNotEmpty()) {
                 item {
-                    val byCurrency = active.groupBy { it.currency }.mapValues { (_, l) -> l.sumOf { it.amount } }
                     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Column(Modifier.padding(16.dp)) {
-                            Text("Every month", style = MaterialTheme.typography.labelMedium)
-                            Text(moneyMap(byCurrency), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                            // Not added up: a yearly plan isn't paid by the month.
+                            for ((cadence, plans) in active.groupBy { it.cadence }) {
+                                val byCurrency = plans.groupBy { it.currency }.mapValues { (_, l) -> l.sumOf { it.amount } }
+                                Text(cadenceLabel(cadence), style = MaterialTheme.typography.labelMedium)
+                                Text(moneyMap(byCurrency), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                            }
                             Text(
                                 "${active.size} subscription${if (active.size == 1) "" else "s"}, at their latest amounts",
                                 style = MaterialTheme.typography.bodySmall,
@@ -120,7 +124,7 @@ private fun SubscriptionCard(s: Subscription, today: LocalDate, open: Boolean, o
             }
             Text(
                 if (s.mayHaveStopped(today)) "Last charged ${shortDate(s.last)} · none since"
-                else nextLabel(s.next, today),
+                else (if (s.cadence == Cadence.MONTHLY) "" else cadenceLabel(s.cadence) + " · ") + nextLabel(s.next, today),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -146,6 +150,12 @@ private fun SubscriptionCard(s: Subscription, today: LocalDate, open: Boolean, o
             }
         }
     }
+}
+
+private fun cadenceLabel(cadence: Cadence): String = when (cadence) {
+    Cadence.MONTHLY -> "Every month"
+    Cadence.QUARTERLY -> "Every 3 months"
+    Cadence.YEARLY -> "Every year"
 }
 
 private fun nextLabel(next: LocalDate, today: LocalDate): String {
