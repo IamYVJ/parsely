@@ -257,7 +257,7 @@ fun CategoryScreen(
                         onClick = { expanded = if (open) expanded - e.sms.id else expanded + e.sms.id },
                         onCard = if (!cardAction || acct == null) null else { { cardDialog = e.senderKey to acct } },
                         label = state.labelOf(e)?.name,
-                        onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.txn!!.counterparty!!) } },
+                        onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.spendName ?: k) } },
                     )
                 }
             }
@@ -517,7 +517,7 @@ internal fun EntryRow(
         }
         if (open && onLabel != null && t != null) {
             TextButton(onClick = onLabel, modifier = Modifier.padding(start = 40.dp)) {
-                Text(if (label == null) "Label ${t.counterparty}" else "Label: $label · change")
+                Text(if (label == null) "Label ${entry.spendName}" else "Label: $label · change")
             }
         }
         if (open && onCard != null) {

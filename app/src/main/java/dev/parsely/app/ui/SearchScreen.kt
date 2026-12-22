@@ -121,7 +121,7 @@ fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions)
                             extra = state.categoryOf(e)?.let { names[it] },
                             withDate = true,
                             label = state.labelOf(e)?.name,
-                            onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.txn!!.counterparty!!) } },
+                            onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.spendName ?: k) } },
                         )
                     }
                 }
