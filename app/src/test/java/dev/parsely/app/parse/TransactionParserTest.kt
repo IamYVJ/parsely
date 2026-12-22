@@ -349,6 +349,40 @@ class TransactionParserTest {
         assertEquals(TxnType.CREDIT, p("Payment of Rs 12,000 from your account has been received towards your HSBC Credit Card XX9999.")!!.type)
     }
 
+    @Test fun offersAreNotTransactions() {
+        for (body in listOf(
+            "Convert your purchase of Rs 20,000.00 at CROMA on HDFC Bank Credit Card XX1234 into easy EMIs. Click https://example.in",
+            "Get 10% cashback up to Rs 500 on dining with your HDFC Bank Credit Card XX1234. T&C",
+            "Get Rs 500 cashback on purchase of Rs 2000 at BIG SALE. Shop now",
+            "Enjoy flat Rs 200 off on a purchase of Rs 999 with card XX1234.",
+        )) assertNull(body, p(body))
+    }
+
+    @Test fun debitsStillToComeAreNotTransactions() {
+        for (body in listOf(
+            "Dear Customer, INR 649.00 will be auto-debited on 08-12-26 from your ICICI Bank Credit Card XX1234 towards NETFLIX.",
+            "INR 649.00 will be automatically debited from your A/c XX1234 on 08-12-26 towards NETFLIX.",
+            "Rs 649 for NETFLIX is scheduled to be debited from A/c XX1234 on 08-12-26 as per your mandate.",
+            "You have set up a mandate for payment of Rs 5,000.00 to ZERODHA from A/c XX1234.",
+            "UPI mandate of Rs 649 to NETFLIX successfully created. Payment of Rs 649 from A/c XX1234 every month.",
+        )) assertNull(body, p(body))
+    }
+
+    @Test fun paymentsWithAnOfferOrMandateStillCount() {
+        for ((body, amount) in listOf(
+            "Rs.25,000 spent on HDFC Bank Card XX1234 at CROMA on 05-12-26. Convert to EMI: https://example.in" to 25000.0,
+            "Thank you for using HSBC Credit Card ending 1234 for INR 500 at AMAZON on 18-12-2026. Get 5% cashback on your next spend." to 500.0,
+            "Paid Rs.75 to Chai Point from Paytm Balance. Get Rs 10 cashback on your next payment." to 75.0,
+            "Sent Rs.120.00 From HDFC Bank A/C *7788 To RAHUL KUMAR On 16/12/26. Earn rewards up to Rs 50" to 120.0,
+            "Rs 649 debited from A/c XX1234 on 08-12-26 towards NETFLIX for the mandate registered by you." to 649.0,
+            "PAYMENT ALERT! INR 2500.00 deducted from HDFC Bank A/C No 1234 towards LIC UMRN: HDFC7000000000" to 2500.0,
+        )) {
+            val t = p(body)
+            assertEquals(body, amount, t?.amount ?: 0.0, 0.001)
+            assertEquals(body, TxnType.DEBIT, t!!.type)
+        }
+    }
+
     @Test fun noAmountIgnored() {
         assertNull(p("Your card ending 1234 has been dispatched."))
     }

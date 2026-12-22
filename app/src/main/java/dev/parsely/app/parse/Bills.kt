@@ -35,7 +35,7 @@ object BillParser {
 
     // What comes right before an amount, to tell the minimum from the total and from the card's limit.
     private val minLead = Regex("""(?i)\bmin(?:imum)?\.?\s*(?:amt\.?|amount)?\s*(?:due|payable)?\W{0,4}$""")
-    private val limitLead = Regex("""(?i)\b(?:limit|avl\.?|avbl\.?|available|balance)\b[^.;]{0,12}$""")
+    private val limitLead = Regex("""(?i)\b(?:limit|avl\.?|avbl\.?|available|balance)\b(?:[^.;]{0,30}\b(?:increased|enhanced|raised|upgraded)\b)?[^.;]{0,12}$""")
     private val totalLead = Regex(
         """(?i)\b(?:total|outstanding|amount due|amt\.? due|bill(?:\s+amount)?(?:\s+of)?|statement (?:balance|amount)|payment of|due of|dues of)\b[^.;0-9]{0,24}$""",
     )

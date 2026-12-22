@@ -56,6 +56,10 @@ class BillParserTest {
         assertEquals(225.0, b.minimumDue!!, 0.001)
     }
 
+    @Test fun aHigherLimitOnOfferIsNotTheBill() {
+        assertNull(parse("Your SBI Card ending 1234 credit limit can be increased to Rs 2,00,000. Pay your electricity bill with it"))
+    }
+
     @Test fun billOfAmount() {
         val b = parse("Your card bill of INR 7,000 is due on Jan 2, 2027.")!!
         assertEquals(7000.0, b.totalDue, 0.001)

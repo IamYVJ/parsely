@@ -66,7 +66,20 @@ object TransactionParser {
         """(?i)\bfailed\b.*\b(?:has|have) been (?:successfully )?(?:reversed|refunded|credited back)\b""",
     )
 
-    private val futureRx = Regex("""(?i)\bwill be (?:debited|credited|charged|deducted)\b""")
+    private val futureRx = Regex(
+        """(?i)\b(?:will|shall|would|to|may|can) be (?:auto(?:matically)?[- ]?)?(?:debited|credited|charged|deducted)\b|""" +
+            """\bwill auto[- ]?debit\b""",
+    )
+
+    // Offers and mandates name amounts nobody has paid: "Convert your purchase of Rs 20,000 into EMI",
+    // "Get cashback up to Rs 500", "You have set up a mandate for payment of Rs 649".
+    private val convertRx = Regex("""(?i)\bconvert(?:ed|ible)?\b[^!?;]*\b(?:emis?|instal?lments?)\b""")
+    private val offerRx = Regex(
+        """(?i)\b(?:get|earn|enjoy|avail|win|flat|up ?to|assured)\b[^!?;]{0,50}\b(?:cashback|off|discount|vouchers?|rewards?)\b|""" +
+            """\bcashback\s+(?:up ?to|on|offer)\b|""" +
+            """\b(?:mandate|auto-?pay|standing instruction)\b[^!?;]{0,60}\b(?:set ?up|created|registered|approved|activated|modified|cancelled|revoked)\b|""" +
+            """\b(?:set ?up|created|registered|approved|activated|modified|cancelled|revoked)\b[^!?;]{0,40}\b(?:mandate|auto-?pay|standing instruction)\b""",
+    )
     private val dueRx = Regex(
         """(?i)\b(?:(?:minimum|total) (?:amount )?due|is due|due (?:date|on|by)|statement (?:is|has been) generated)\b""",
     )
@@ -75,6 +88,7 @@ object TransactionParser {
     private val movedRx = Regex(
         """(?i)(?<!\bbe )(?<!\bauto[- ])\b(?:debited|deducted|credited|withdrawn|spent)\s+(?:from|to|with|by|for|on|at|in|via)\b|""" +
             """\b(?:has|have) been (?:successfully )?(?:debited|deducted|credited|withdrawn)\b|""" +
+            """\bthank you for using\b|\b(?:spent|sent|received)\s+(?:card|$CUR)|\bpaid\s+$CUR$GAP[0-9][0-9,.]*\s+to\b|""" +
             """\bpayment of $CUR$GAP[0-9][0-9,.]*\s+(?:(?:has been|is|was)\s+)?(?:successfully\s+)?received\b""",
     )
     // Not the dot in "Rs. 500" or "A/c no. XX1234".
@@ -224,8 +238,8 @@ object TransactionParser {
     }
 
     /**
-     * Whether the message moves no money: an OTP, a request, a declined payment, a bill, or a debit
-     * still to come. Only what is said of the payment counts, not the advice banks add at the end.
+     * Whether the message moves no money: an OTP, a request, a declined payment, a bill, an offer, or a
+     * debit still to come. Only what is said of the payment counts, not the advice banks add at the end.
      */
     private fun isNotice(text: String): Boolean {
         if (ignoreRx.containsMatchIn(text.replace(adviceRx, " "))) return true
@@ -235,10 +249,14 @@ object TransactionParser {
         if (failedRx.containsMatchIn(said) && (!failedAndReversedRx.containsMatchIn(said) || pendingRx.containsMatchIn(said))) return true
 
         val sentences = said.split(sentenceEnd)
-        val moved = sentences.indexOfFirst { movedRx.containsMatchIn(it) && !futureRx.containsMatchIn(it) }
-        val future = sentences.indexOfFirst { futureRx.containsMatchIn(it) }
+        fun isLater(s: String) = futureRx.containsMatchIn(s) || convertRx.containsMatchIn(s)
+        val moved = sentences.indexOfFirst { movedRx.containsMatchIn(it) && !isLater(it) }
+        val future = sentences.indexOfFirst { isLater(it) }
         // "Rs 649 deducted ... Next payment will be charged on 05-01-27" is a payment; the other way round it isn't.
         if (future >= 0 && (moved < 0 || future < moved)) return true
+        // An offer under a payment ("... Get 5% cashback on your next spend") doesn't undo it.
+        val offer = sentences.indexOfFirst { offerRx.containsMatchIn(it) }
+        if (offer >= 0 && (moved < 0 || offer < moved)) return true
         return moved < 0 && dueRx.containsMatchIn(said)
     }
 
