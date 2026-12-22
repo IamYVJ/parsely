@@ -91,6 +91,10 @@ Website: https://iamyvj.github.io/parsely/
   time, type, amount, currency, merchant, card, sender, category, label and a note for transfers and refunds.
   Cells that a spreadsheet would run as a formula are written as text. The file is kept in the app's cache, and
   each export replaces the last.
+- **Deleted messages**: a transaction in your categories stays after its SMS is deleted, and says *Message deleted*. To
+  do this the app keeps its own copy of those messages, in storage only it can read, from the next time you open it.
+  Turn off *Keep transactions of deleted messages* in Home's menu to stop, which also removes the copies. Uninstalling
+  the app removes them too, and a backup doesn't include them.
 - **Backup**: *Save a backup* in Home's menu writes your categories, tags, card names, budgets, labels and corrections
   to a file, in the folder you pick. *Restore a backup* reads one back, on this phone or a new one: it shows what the
   file holds, replaces what is set up now, and can be undone. A damaged file changes nothing. The file has no messages
@@ -115,7 +119,7 @@ Requires JDK 17 and the Android SDK (API 35).
 ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 ```
 
-The parser (`parse/`), tagging and card rules (`data/`, apart from `TagStore`, `SmsRepository` and `Backup`) and
+The parser (`parse/`), tagging and card rules (`data/`, apart from `TagStore`, `SmsRepository`, `HistoryStore` and `Backup`) and
 screen state (`model/`) are plain Kotlin. Their tests also run without the Android SDK:
 
 ```

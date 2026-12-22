@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,13 +73,18 @@ fun HomeScreen(
     lock: LockControl = LockControl(),
     suggestionActions: SuggestionActions = SuggestionActions(),
     backup: BackupActions = BackupActions(),
+    onKeepHistory: (Boolean) -> Unit = {},
     /** Passed in so that the totals move on when the day changes with the app open. */
     today: LocalDate = LocalDate.now(),
 ) {
     val month = YearMonth.from(today)
     var menu by remember { mutableStateOf(false) }
+    var forgetting by remember { mutableStateOf(false) }
     val bills = remember(state.entries, state.tags, state.categories, today) { state.cardBills(today) }
     val suggestions = rememberSuggestions(state)
+    if (forgetting) {
+        ForgetDialog(state.deletedCount, onDismiss = { forgetting = false }, onForget = { forgetting = false; onKeepHistory(false) })
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -100,6 +107,15 @@ fun HomeScreen(
                                 enabled = lock.available || lock.enabled,
                                 trailingIcon = { Checkbox(checked = lock.enabled, onCheckedChange = null) },
                                 onClick = { menu = false; lock.onToggle() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Keep transactions of deleted messages") },
+                                trailingIcon = { Checkbox(checked = state.keepHistory, onCheckedChange = null) },
+                                onClick = {
+                                    menu = false
+                                    // Turning it off removes transactions that can't be read again, so it asks.
+                                    if (state.keepHistory && state.deletedCount > 0) forgetting = true else onKeepHistory(!state.keepHistory)
+                                },
                             )
                             if (state.categories.isNotEmpty()) {
                                 DropdownMenuItem(text = { Text("Save a backup") }, onClick = { menu = false; backup.save() })
@@ -159,6 +175,17 @@ fun HomeScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ForgetDialog(count: Int, onDismiss: () -> Unit, onForget: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Remove $count transaction${if (count == 1) "" else "s"}?") },
+        text = { Text("Their messages were deleted from the phone, so they can't be read again.") },
+        confirmButton = { TextButton(onClick = onForget) { Text("Remove") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /**

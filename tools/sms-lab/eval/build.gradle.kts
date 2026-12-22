@@ -13,7 +13,7 @@ kotlin {
             "../../../app/src/main/java/dev/parsely/app/model",
         )
         // The rest of data/ is Android storage.
-        exclude("**/TagStore.kt", "**/SmsRepository.kt", "**/Backup.kt")
+        exclude("**/TagStore.kt", "**/SmsRepository.kt", "**/Backup.kt", "**/HistoryStore.kt")
     }
     // The app's plain Kotlin tests, so they can run here without the Android SDK.
     sourceSets["test"].kotlin.srcDirs(

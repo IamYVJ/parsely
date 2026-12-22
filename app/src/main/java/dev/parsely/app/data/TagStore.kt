@@ -79,6 +79,13 @@ class TagStore(context: Context) {
         prefs.edit().putBoolean(KEY_APP_LOCK, on).apply()
     }
 
+    /** Whether transactions stay after their message is deleted; on unless the user turns it off. */
+    fun keepHistory(): Boolean = prefs.getBoolean(KEY_KEEP_HISTORY, true)
+
+    fun setKeepHistory(on: Boolean) {
+        prefs.edit().putBoolean(KEY_KEEP_HISTORY, on).apply()
+    }
+
     /** Category id to its monthly spending limit. */
     fun budgets(): Map<String, Double> {
         val o = JSONObject(prefs.getString(KEY_BUDGETS, "{}") ?: "{}")
@@ -215,12 +222,13 @@ class TagStore(context: Context) {
         const val KEY_COMBINED = "combined"
         const val KEY_BUDGETS = "budgets"
         const val KEY_APP_LOCK = "app_lock"
+        const val KEY_KEEP_HISTORY = "keep_history"
         const val KEY_DISMISSED = "dismissed_suggestions"
         const val KEY_LABELS = "labels"
         const val KEY_MERCHANT_LABELS = "merchant_labels"
         const val KEY_CORRECTIONS = "corrections"
 
-        /** What a backup holds: all but the app lock, which belongs to the phone. */
+        /** What a backup holds: all but the app lock and the history setting, which belong to the phone. */
         val SETUP = listOf(
             KEY_CATEGORIES, KEY_TAGS, KEY_NAMES, KEY_ALIASES, KEY_KNOWN, KEY_COMBINED, KEY_BUDGETS,
             KEY_DISMISSED, KEY_LABELS, KEY_MERCHANT_LABELS, KEY_CORRECTIONS,

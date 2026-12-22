@@ -10,11 +10,13 @@ import dev.parsely.app.data.BackupException
 import dev.parsely.app.data.Cards
 import dev.parsely.app.data.Category
 import dev.parsely.app.data.Correction
+import dev.parsely.app.data.HistoryStore
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Sms
 import dev.parsely.app.data.SmsRepository
 import dev.parsely.app.data.TagStore
 import dev.parsely.app.data.Tags
+import dev.parsely.app.data.withSaved
 import dev.parsely.app.parse.Bill
 import dev.parsely.app.parse.BillParser
 import dev.parsely.app.parse.SenderKey
@@ -31,11 +33,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val sms = SmsRepository(app)
     private val store = TagStore(app)
+    private val history = HistoryStore(app)
+
+    // So that turning the history off can't be overtaken by messages being saved.
+    private val historyLock = Mutex()
 
     private val _state = MutableStateFlow(
         UiState(
@@ -50,6 +58,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             merchantLabels = store.merchantLabels(),
             dismissedSuggestions = store.dismissedSuggestions(),
             corrections = store.corrections(),
+            keepHistory = store.keepHistory(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -61,8 +70,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun load() {
         viewModelScope.launch {
-            inbox = sms.inbox()
+            val read = sms.inbox()
+            inbox = withContext(Dispatchers.IO) { if (store.keepHistory()) withSaved(read, history.all()) else read }
             rebuild()
+        }
+    }
+
+    // Keys saved since the app opened, so each message is written once.
+    private val savedKeys = HashSet<String>()
+
+    private suspend fun saveHistory() = withContext(Dispatchers.IO) {
+        historyLock.withLock {
+            if (!store.keepHistory()) return@withLock
+            val new = _state.value.messagesToKeep().filter { it.key !in savedKeys }
+            history.add(new)
+            new.mapTo(savedKeys) { it.key }
+        }
+    }
+
+    /** Keeps transactions after their message is deleted, or stops and removes the ones kept. */
+    fun setKeepHistory(on: Boolean) {
+        store.setKeepHistory(on)
+        refreshTags()
+        if (on) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                historyLock.withLock {
+                    history.clear()
+                    savedKeys.clear()
+                }
+            }
+            load()
         }
     }
 
@@ -72,6 +110,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val corrections = _state.value.corrections
         val (entries, senders) = withContext(Dispatchers.Default) { build(inbox, aliases, corrections) }
         _state.update { it.copy(loading = false, entries = entries, senders = senders) }
+        saveHistory()
     }
 
     private fun build(
@@ -198,8 +237,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 merchantLabels = store.merchantLabels(),
                 dismissedSuggestions = store.dismissedSuggestions(),
                 corrections = store.corrections(),
+                keepHistory = store.keepHistory(),
             )
         }
+        // A sender that was just tagged has transactions to keep.
+        viewModelScope.launch { saveHistory() }
     }
 
     /** Sets, or with null removes, the monthly spending limit of [categoryId]. */

@@ -59,6 +59,7 @@ import dev.parsely.app.data.Category
 import dev.parsely.app.data.Correction
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Tags
+import dev.parsely.app.data.isDeleted
 import dev.parsely.app.model.*
 import dev.parsely.app.parse.TxnType
 import java.time.LocalDate
@@ -480,6 +481,7 @@ internal fun EntryRow(
                             if (entry.transferWith != null) "Between your accounts" else null,
                             refundNote(entry),
                             if (entry.correction != null) "Corrected" else null,
+                            if (entry.sms.isDeleted) "Message deleted" else null,
                             label,
                             extra,
                         ).joinToString(" · "),

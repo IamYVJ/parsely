@@ -166,6 +166,7 @@ fun ParselyApp(
                 lock = lock,
                 suggestionActions = suggestionActions,
                 backup = backup,
+                onKeepHistory = vm::setKeepHistory,
                 today = today,
             )
             Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop, today = today)

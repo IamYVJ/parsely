@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -138,6 +139,39 @@ class HomeScreenTest {
         rule.waitForIdle()
         rule.onNodeWithText("This month · January 2027").assertExists()
         rule.onNodeWithText("0 senders · 0 transactions this month").assertExists()
+    }
+
+    @Test fun turningTheHistoryOffAsksWhenTransactionsWouldGo() {
+        val got = mutableListOf<Boolean>()
+        val saved = Entry(
+            sms = Sms(-1, "HDFCBK", "spent", at(today)),
+            senderKey = "HDFCBK",
+            account = "XX1111",
+            txn = Transaction(TxnType.DEBIT, 3000.0, "INR", "Shop", "XX1111", null),
+        )
+        val state = UiState(loading = false, entries = listOf(saved), tags = mapOf("HDFCBK" to "c"), categories = listOf(Category("c", "Cards")))
+        rule.setContent {
+            MaterialTheme {
+                HomeScreen(
+                    state = state,
+                    onOpenCategory = {},
+                    onTagSenders = {},
+                    onRefresh = {},
+                    onToggleCombined = {},
+                    onOpenCombined = {},
+                    onSearch = {},
+                    onLabels = {},
+                    onSubscriptions = {},
+                    onKeepHistory = { got += it },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("More").performClick()
+        rule.onNodeWithText("Keep transactions of deleted messages").performClick()
+        assertEquals(emptyList<Boolean>(), got)
+        rule.onNodeWithText("Remove 1 transaction?").assertExists()
+        rule.onNodeWithText("Remove").performClick()
+        assertEquals(listOf(false), got)
     }
 
     @Test fun noBillsNoSection() {

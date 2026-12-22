@@ -8,6 +8,7 @@ import dev.parsely.app.data.Label
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Sms
 import dev.parsely.app.data.Tags
+import dev.parsely.app.data.isDeleted
 import dev.parsely.app.parse.Banks
 import dev.parsely.app.parse.Bill
 import dev.parsely.app.parse.Transaction
@@ -97,7 +98,16 @@ data class UiState(
     val dismissedSuggestions: Set<String> = emptySet(),
     /** Message key to what the user said about it; see [Correction]. */
     val corrections: Map<String, Correction> = emptyMap(),
+    /** Whether transactions stay after their message is deleted. */
+    val keepHistory: Boolean = true,
 ) {
+    /** The messages to save so their transactions outlast them: those in the inbox and in a category. */
+    fun messagesToKeep(): List<Sms> =
+        entries.filter { !it.sms.isDeleted && (it.original ?: it.txn) != null && categoryOf(it) != null }.map { it.sms }
+
+    /** How many transactions are here only because they were saved. */
+    val deletedCount: Int get() = entries.count { it.sms.isDeleted && it.txn != null && categoryOf(it) != null }
+
     fun cardName(senderKey: String, account: String): String = Cards.nameOf(cardNames, senderKey, account)
 
     /** Cards of a split sender that are not placed in a category yet. */
