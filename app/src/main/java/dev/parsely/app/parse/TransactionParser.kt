@@ -16,6 +16,8 @@ data class Transaction(
     val refund: Boolean = false,
     /** Money that clears a credit card bill: coming in to the card, or going out of the account that pays it. */
     val cardPayment: Boolean = false,
+    /** The payment's own number, when given: 12 digits for UPI and IMPS, or a NEFT/RTGS UTR. Both banks quote the same one. */
+    val ref: String? = null,
 )
 
 /**
@@ -191,6 +193,13 @@ object TransactionParser {
     // "a/c linked to VPA" name the other party.
     private val ownVpaRx = Regex("""(?i)\byour\s+(?:upi\s+)?(?:vpa|upi\s+id)\s*[:\-]?\s*([a-z0-9.\-_]+@[a-z]+)\b(?!\.[a-z])""")
 
+    private val upiRefRx = Regex("""(?i)(?:upi|imps|p2a|p2m|rrn|ref(?:erence)?(?:\s*(?:no|number|id))?)\W{0,3}(\d{12})(?!\d)""")
+    // A mandate's UMRN looks alike but stays the same every month.
+    private val utrRx = Regex("""(?<![A-Za-z0-9])(?<!UMRN[ :]{1,2})([A-Z]{4}[A-Z0-9][0-9]{8,17})(?![A-Za-z0-9])""")
+
+    private fun refOf(text: String): String? =
+        upiRefRx.find(text)?.groupValues?.get(1) ?: utrRx.find(text)?.groupValues?.get(1)
+
     fun parse(body: String, senderKey: String? = null): Transaction? {
         val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
         if (isNotice(text)) return null
@@ -244,6 +253,7 @@ object TransactionParser {
             balance = balance,
             refund = refund,
             cardPayment = cardPayment || paysCard,
+            ref = refOf(text),
         )
     }
 

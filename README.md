@@ -41,7 +41,8 @@ Website: https://iamyvj.github.io/parsely/
 - **Transfers between your own accounts**: a debit and a credit of the same amount on two of your cards or
   accounts within two days (a card bill paid from savings, say) are marked *Between your accounts*. When both
   sides are in the same view, such as *All cards*, they are left out of Spent and Received. A card's "payment
-  received" message counts even when it names no card.
+  received" message counts even when it names no card. Payments with different UPI numbers, or that name
+  different people (₹500 to a shop, ₹500 from a friend), are never taken for a transfer.
 - A UPI alert that names no card but names your own UPI ID ("your VPA …") is grouped under that ID.
 - **Combined**: with two or more categories, Home has a *Combined* card. Pick categories (say every credit
   card) to see them added together; tap it for the full view. Money moved between them is left out.

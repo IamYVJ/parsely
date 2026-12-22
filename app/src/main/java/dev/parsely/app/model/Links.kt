@@ -1,7 +1,9 @@
 package dev.parsely.app.model
 
+import dev.parsely.app.parse.Banks
 import dev.parsely.app.parse.RefundCandidate
 import dev.parsely.app.parse.Refunds
+import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransferCandidate
 import dev.parsely.app.parse.Transfers
 
@@ -14,7 +16,7 @@ fun linkEntries(entries: List<Entry>): List<Entry> {
     val pairs = Transfers.pair(
         entries.mapNotNull { e ->
             e.txn?.takeIf { !it.refund }?.let {
-                TransferCandidate(e.sms.id, e.sms.date, it.type, it.amount, it.currency, e.account, e.bank, it.cardPayment)
+                TransferCandidate(e.sms.id, e.sms.date, it.type, it.amount, it.currency, e.account, e.bank, it.cardPayment, it.ref, partyOf(it))
             }
         },
     )
@@ -46,3 +48,8 @@ fun linkEntries(entries: List<Entry>): List<Entry> {
         }
     }
 }
+
+/** Who [t] names, or null when it is only a bank or a word such as "payment", which says nothing about whose money it is. */
+private fun partyOf(t: Transaction): String? =
+    t.counterparty?.let { Merchants.key(it) }
+        ?.takeIf { it.any(Char::isLetter) && it !in Refunds.generic && Banks.lastNamedIn(it) == null }

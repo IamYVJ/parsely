@@ -16,6 +16,10 @@ data class TransferCandidate(
     val bank: String = "",
     /** Whether it clears a card bill; see [Transaction.cardPayment]. */
     val cardPayment: Boolean = false,
+    /** The payment's number; see [Transaction.ref]. */
+    val ref: String? = null,
+    /** Who was paid or who paid, in lowercase words, when the message names a person or shop. */
+    val party: String? = null,
 )
 
 /**
@@ -23,6 +27,10 @@ data class TransferCandidate(
  * savings: a debit and a credit of the same amount on two different accounts, close in time.
  * A card's "payment received" message often names no card. It pairs with a debit at another bank,
  * or at the same bank when that debit says it pays a card, so a purchase on the card itself never does.
+ *
+ * Equal amounts alone can be chance: 500 to a shop and 500 from a friend. So two UPI payments with
+ * different numbers never pair, and nor do two that name different people; money sent to oneself
+ * shows one's own name on both sides.
  * Each transaction is in at most one pair.
  */
 object Transfers {
@@ -39,7 +47,7 @@ object Transfers {
             for (c in credits[Math.round(d.amount * 100) to d.currency].orEmpty()) {
                 val gap = abs(c.date - d.date)
                 val apart = if (c.account == null) c.bank != d.bank || d.cardPayment else c.account != d.account
-                if (apart && gap <= WINDOW_MS) options += Triple(gap, d, c)
+                if (apart && gap <= WINDOW_MS && canBeOne(d, c)) options += Triple(gap, d, c)
             }
         }
         val out = HashMap<Long, Long>()
@@ -50,4 +58,18 @@ object Transfers {
         }
         return out
     }
+
+    /** Whether nothing in the messages says that [d] and [c] are two different payments. */
+    private fun canBeOne(d: TransferCandidate, c: TransferCandidate): Boolean {
+        if (d.cardPayment || c.cardPayment) return true
+        if (d.ref != null && c.ref != null) {
+            if (d.ref == c.ref) return true
+            if (isUpiRef(d.ref) && isUpiRef(c.ref)) return false
+        }
+        if (d.party == null || c.party == null) return true
+        val other = c.party.split(' ').filter { it.length >= 3 }
+        return d.party.split(' ').filter { it.length >= 3 }.any { a -> other.any { b -> a == b || (minOf(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a))) } }
+    }
+
+    private fun isUpiRef(ref: String) = ref.length == 12 && ref.all { it.isDigit() }
 }

@@ -53,4 +53,38 @@ class LinksTest {
         assertNull(list[0].txn!!.counterparty)
         assertEquals(mapOf("INR" to 9999.0), list.totals().moved)
     }
+
+    private fun sent(to: String, ref: String) =
+        e("AD-HDFCBK-S", 0, "Sent Rs.500.00 From HDFC Bank A/C *1234 To $to On 04/12/26 Ref $ref")
+
+    private fun got(from: String, ref: String) =
+        e("AD-KOTAKB-S", 20, "Received Rs.500.00 in your Kotak Bank AC X5678 from $from on 05-12-26.UPI Ref:$ref.")
+
+    @Test fun aShopAndAFriendAreNotATransfer() {
+        // By their UPI numbers, and by their names when one gives no number.
+        for (list in listOf(
+            listOf(sent("BLINKIT", "433912345678"), got("ravi@okaxis", "434012345678")),
+            listOf(sent("BLINKIT", "1"), got("ravi@okaxis", "434012345678")),
+        )) {
+            val t = linkEntries(list).totals()
+            assertEquals(mapOf("INR" to 500.0), t.spent)
+            assertEquals(mapOf("INR" to 500.0), t.received)
+            assertEquals(emptyMap<String, Double>(), t.moved)
+        }
+    }
+
+    @Test fun moneySentToOneselfStillPairs() {
+        for (list in listOf(
+            // One UPI number, whatever the names.
+            listOf(sent("asha@okaxis", "433912345678"), got("averma99@okhdfcbank", "433912345678")),
+            // One's own name on both sides.
+            listOf(sent("ASHA VERMA", "1"), got("ashaverma@okhdfcbank", "433912345678")),
+            listOf(sent("Asha Verma", "1"), got("ASHA V", "433912345678")),
+            // The other side names only a bank, or nobody.
+            listOf(sent("ASHA VERMA", "1"), e("AD-KOTAKB-S", 1, "Rs.500.00 credited to your Kotak Bank AC X5678 on 05-12-26 from HDFC Bank")),
+            listOf(sent("ASHA VERMA", "1"), e("AD-KOTAKB-S", 1, "Rs.500.00 credited to your Kotak Bank AC X5678 on 05-12-26")),
+        )) {
+            assertEquals(list[1].sms.body, mapOf("INR" to 500.0), linkEntries(list).totals().moved)
+        }
+    }
 }

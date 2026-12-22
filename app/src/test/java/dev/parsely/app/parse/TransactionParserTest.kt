@@ -383,6 +383,16 @@ class TransactionParserTest {
         }
     }
 
+    @Test fun paymentNumbers() {
+        fun ref(s: String) = p(s)!!.ref
+        assertEquals("434512345678", ref("Rs.250.00 debited from A/c XX3456 on 17-12-26 to VPA zomato@icici (UPI Ref No 434512345678). Not you? Call 18002586161"))
+        assertEquals("434512345678", ref("Debit INR 1500.00 Axis Bank A/c XX4455 12-12-26 10:15:30 UPI/P2A/434512345678/Asha Verma Not you? SMS BLOCKUPI Cust ID to 919951860002"))
+        assertEquals("434512345678", ref("A/C X1234 debited by 250.0 on date 05Dec26 trf to RAMESH KUMAR Refno 434512345678"))
+        assertEquals("CITIN26123456", ref("INR 75000.00 credited to A/c no. XX4455 on 01-12-26. Info - NEFT-CITIN26123456-GLOBEX CORP."))
+        assertNull(ref("INR 1200.00 debited to HDFC Bank A/C No XX7788 towards Bright Future School with UMRN HDFC0000000000001111"))
+        assertNull(ref("Rs 500 debited from A/c XX1234. SMS BLOCKUPI to 919951860002"))
+    }
+
     @Test fun noAmountIgnored() {
         assertNull(p("Your card ending 1234 has been dispatched."))
     }

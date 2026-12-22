@@ -30,8 +30,8 @@ data class RefundCandidate(
 object Refunds {
     const val WINDOW_MS = 60L * 24 * 60 * 60 * 1000
 
-    /** Merchant keys too vague to tie a partial refund to a purchase. */
-    private val generic = setOf("payment", "transfer", "money transfer", "refund", "upi", "imps", "neft", "rtgs", "online", "merchant")
+    /** Merchant keys too vague to say who was paid. */
+    internal val generic = setOf("payment", "transfer", "money transfer", "refund", "upi", "imps", "neft", "rtgs", "online", "merchant")
 
     /**
      * Each matched refund's id to its purchase's id. [sameMerchant] says whether two merchant keys
