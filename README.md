@@ -91,6 +91,8 @@ Website: https://iamyvj.github.io/parsely/
   time, type, amount, currency, merchant, card, sender, category, label and a note for transfers and refunds.
   Cells that a spreadsheet would run as a formula are written as text. The file is kept in the app's cache, and
   each export replaces the last.
+- **Late messages**: a message that arrives late, say because the phone was off, counts on the day it was sent, so a
+  payment on the 31st stays in its month.
 - **Deleted messages**: a transaction in your categories stays after its SMS is deleted, and says *Message deleted*. To
   do this the app keeps its own copy of those messages, in storage only it can read, from the next time you open it.
   Turn off *Keep transactions of deleted messages* in Home's menu to stop, which also removes the copies. Uninstalling

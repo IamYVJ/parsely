@@ -67,7 +67,7 @@ sealed interface Period {
         override fun next(): Period? = null
     }
 
-    /** Whether the message received at [millis] falls in this period. */
+    /** Whether a message of [millis] falls in this period. */
     fun contains(millis: Long): Boolean {
         val f = first ?: return true
         val d = localDate(millis)
@@ -103,5 +103,5 @@ sealed interface Period {
     }
 }
 
-/** The entries received in [period]. */
+/** The entries in [period]. */
 fun List<Entry>.inPeriod(period: Period): List<Entry> = if (period == Period.AllTime) this else filter { period.contains(it.sms.date) }

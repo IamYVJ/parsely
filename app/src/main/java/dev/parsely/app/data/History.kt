@@ -7,8 +7,8 @@ package dev.parsely.app.data
 fun withSaved(inbox: List<Sms>, saved: List<Sms>): List<Sms> {
     if (saved.isEmpty()) return inbox
     // Only messages of the same moment can be the same, so few keys have to be made.
-    val times = saved.mapTo(HashSet()) { it.date }
-    val here = inbox.filter { it.date in times }.mapTo(HashSet()) { it.key }
+    val times = saved.mapTo(HashSet()) { it.received }
+    val here = inbox.filter { it.received in times }.mapTo(HashSet()) { it.key }
     return (inbox + saved.filter { it.key !in here }).sortedByDescending { it.date }
 }
 

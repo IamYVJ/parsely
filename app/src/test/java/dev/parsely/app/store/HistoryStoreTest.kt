@@ -33,6 +33,14 @@ class HistoryStoreTest {
         }
     }
 
+    @Test fun bothTimesAreKept() {
+        val late = Sms(3, "AD-HDFCBK-S", "Rs 300 debited", 3000, 9000)
+        HistoryStore(context).use { h ->
+            h.add(listOf(late))
+            assertEquals(late, h.all().single().copy(id = 3))
+        }
+    }
+
     @Test fun clearingEmptiesItAndIdsAreNotUsedAgain() {
         HistoryStore(context).use { h ->
             h.add(listOf(a))

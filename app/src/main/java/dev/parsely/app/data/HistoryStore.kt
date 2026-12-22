@@ -14,16 +14,16 @@ class HistoryStore(context: Context) : SQLiteOpenHelper(context, "history.db", n
         // Row ids are never used again (AUTOINCREMENT), since what was read from a message is remembered by id.
         db.execSQL(
             "CREATE TABLE message (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, " +
-                "address TEXT NOT NULL, body TEXT NOT NULL, date INTEGER NOT NULL)",
+                "address TEXT NOT NULL, body TEXT NOT NULL, date INTEGER NOT NULL, received INTEGER NOT NULL)",
         )
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
 
     /** Every saved message. Their ids are negative, to stay apart from those of messages in the inbox. */
-    fun all(): List<Sms> = readableDatabase.query("message", arrayOf("id", "address", "body", "date"), null, null, null, null, null).use { c ->
+    fun all(): List<Sms> = readableDatabase.query("message", arrayOf("id", "address", "body", "date", "received"), null, null, null, null, null).use { c ->
         val out = ArrayList<Sms>(c.count)
-        while (c.moveToNext()) out += Sms(-c.getLong(0), c.getString(1), c.getString(2), c.getLong(3))
+        while (c.moveToNext()) out += Sms(-c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getLong(4))
         out
     }
 
@@ -39,6 +39,7 @@ class HistoryStore(context: Context) : SQLiteOpenHelper(context, "history.db", n
                     put("address", m.address)
                     put("body", m.body)
                     put("date", m.date)
+                    put("received", m.received)
                 }
                 db.insertWithOnConflict("message", null, row, SQLiteDatabase.CONFLICT_IGNORE)
             }
