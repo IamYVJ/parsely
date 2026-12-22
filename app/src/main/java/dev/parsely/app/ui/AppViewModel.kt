@@ -1,6 +1,7 @@
 package dev.parsely.app.ui
 
 import android.app.Application
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -71,7 +72,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun load() {
         viewModelScope.launch {
             val read = sms.inbox()
-            inbox = withContext(Dispatchers.IO) { if (store.keepHistory()) withSaved(read, history.all()) else read }
+            inbox = withContext(Dispatchers.IO) { if (store.keepHistory()) withSaved(read, savedMessages()) else read }
             rebuild()
         }
     }
@@ -83,9 +84,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         historyLock.withLock {
             if (!store.keepHistory()) return@withLock
             val new = _state.value.messagesToKeep().filter { it.key !in savedKeys }
-            history.add(new)
-            new.mapTo(savedKeys) { it.key }
+            try {
+                history.add(new)
+                new.mapTo(savedKeys) { it.key }
+            } catch (e: SQLiteException) {
+                // A full phone, say. They are tried again at the next change or start.
+            }
         }
+    }
+
+    /** What was saved, or nothing if it can't be read: the inbox still shows then. */
+    private fun savedMessages(): List<Sms> = try {
+        history.all()
+    } catch (e: SQLiteException) {
+        emptyList()
     }
 
     /** Keeps transactions after their message is deleted, or stops and removes the ones kept. */
