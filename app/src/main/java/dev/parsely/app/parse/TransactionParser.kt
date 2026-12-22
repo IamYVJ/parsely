@@ -114,6 +114,19 @@ object TransactionParser {
             """\bpayment of\b.*\btowards your\b.*\bcredit card\b""",
     )
 
+    // The same words from the bank the bill is paid from: "Your payment of Rs 500 from A/c XX1234 towards your
+    // HSBC Credit Card is successful". That is money going out, unless the card says it has received it.
+    private val paidFromAccountRx = Regex("""(?i)\bfrom\s+(?:your\s+)?(?:[a-z.]+\s+){0,4}(?:a/c|acct|account)\b.*\bcard\b""")
+    private val receivedRx = Regex("""(?i)\breceived\b""")
+
+    // Confirmations that money sent has arrived: "credited to beneficiary RAVI", "RAVI's beneficiary a/c has been credited".
+    private val beneficiaryRx = Regex(
+        """(?i)\bcredited\s+(?:in)?to\s+(?:the\s+|your\s+)?(?:beneficiary|payee|recipient)\b|""" +
+            """\b(?:beneficiary|payee|recipient)\b[^.;]{0,40}\b(?:has been|is|was)\s+credited\b""",
+    )
+    // "credited to the HDFC A/c": the bank's name decides whose account it is.
+    private val creditedToRx = Regex("""(?i)\bcredited\s+(?:in)?to\s+([^.;0-9]{0,30}?)(?:a/c|acct|account)\b""")
+
     // Words that end a merchant/payee name.
     private const val STOP =
         """(?=\s+(?:on|dated|ref|refno|reference|txn|using|via|avl|avbl|bal|upi|imps|neft|rtgs|for|by|with|is|has|was|thru|through|from|to|at|if|not|call|info|in|card|a/c)\b|[.,;:(]\s|[.,;:]?$|\s*\(|\s+\d{1,2}[-/]\d)"""
@@ -121,7 +134,9 @@ object TransactionParser {
     private const val TITLE = """(?:(?:mr|mrs|ms|miss|dr|shri|smt)\.?\s+)?"""
 
     private val atRx = Regex("""(?i)\bat\s+$TITLE$NAME$STOP""")
-    private val toRx = Regex("""(?i)\b(?:to|towards|for)\s+(?:vpa\s+|merchant\s+)?$TITLE$NAME$STOP""")
+    private val toRx = Regex("""(?i)\b(?:to|towards|for)\s+(?:vpa\s+|merchant\s+|beneficiary\s+)?$TITLE$NAME$STOP""")
+    // "credited to the HDFC A/c XX1234 of RAVI KUMAR"
+    private val holderRx = Regex("""(?i)\b(?:a/c|acct|account)\s+(?:no\.?\s+)?[x*]*\d+\s+of\s+$TITLE$NAME$STOP""")
     private val fromRx = Regex("""(?i)\b(?:from|by)(?::\s*|\s+)(?:vpa\s+)?$TITLE$NAME$STOP""")
     private val infoRx = Regex("""(?i)\binfo\s*[-:]?\s*$NAME$STOP""")
     private val semiNameRx = Regex("""(?i);\s*$NAME\s+credited""")
@@ -174,13 +189,15 @@ object TransactionParser {
         if (debitAt < 0 && creditAt < 0) moneyTransferRx.find(text)?.let { debitAt = it.range.first }
         if (debitAt < 0 && creditAt < 0) return null
 
-        val cardPayment = cardPaymentRx.containsMatchIn(text)
+        val cardPayment = cardPaymentRx.containsMatchIn(text) &&
+            (!paidFromAccountRx.containsMatchIn(text) || receivedRx.containsMatchIn(text))
         // "Your txn of Rs 450 has been reversed": the debit words describe the purchase being undone.
         val refund = !cardPayment && refundRx.containsMatchIn(text) &&
             !pendingRx.containsMatchIn(text) &&
             (!notRefundRx.containsMatchIn(text) || failedAndReversedRx.containsMatchIn(text))
         val type = when {
             cardPayment || refund -> TxnType.CREDIT
+            isSentAway(text, senderKey) -> TxnType.DEBIT
             creditAt < 0 -> TxnType.DEBIT
             debitAt < 0 -> TxnType.CREDIT
             // "payment of Rs X received" on a card is money coming in
@@ -225,6 +242,14 @@ object TransactionParser {
         return moved < 0 && dueRx.containsMatchIn(said)
     }
 
+    /** Whether the credit in [text] went to someone else's account, or to the user's at another bank: money out here. */
+    private fun isSentAway(text: String, senderKey: String?): Boolean {
+        if (beneficiaryRx.containsMatchIn(text)) return true
+        val bank = senderKey?.let { Banks.ofSender(it) } ?: return false
+        val named = creditedToRx.find(text)?.let { Banks.lastNamedIn(it.groupValues[1]) } ?: return false
+        return named != bank
+    }
+
     private data class Amount(val value: Double, val currency: String, val start: Int, val isBalance: Boolean)
 
     private fun findAmounts(text: String): List<Amount> {
@@ -262,7 +287,7 @@ object TransactionParser {
 
     private fun counterparty(text: String, type: TxnType): String? {
         val order = when (type) {
-            TxnType.DEBIT -> listOf(atRx, onDateOnRx, semiNameRx, toRx, infoRx, afterTimeRx)
+            TxnType.DEBIT -> listOf(holderRx, atRx, onDateOnRx, semiNameRx, toRx, infoRx, afterTimeRx)
             TxnType.CREDIT -> listOf(fromRx, infoRx, atRx, semiNameRx, afterTimeRx)
         }
         for (rx in order) {

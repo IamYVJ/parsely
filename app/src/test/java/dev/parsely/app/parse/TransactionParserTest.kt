@@ -314,6 +314,41 @@ class TransactionParserTest {
         assertEquals(2500.0, p("A/c *1234 Debited for Rs:90.00 on 05-12-2026 10:00:00 by Mob Bk Avl Bal Rs:2500.00")!!.balance!!, 0.001)
     }
 
+    @Test fun moneySentIsNotReceived() {
+        val neft = TransactionParser.parse(
+            "HSBC: Dear HSBC Customer, your NEFT transaction with reference number HSBCN12345678901 for INR 5,000.00 " +
+                "has been credited to the HDFC A/c XXXXXXXXXX1234 of RAVI KUMAR on 01-12-2026 at 10:00:00 .",
+            "HSBCIN",
+        )!!
+        assertEquals(TxnType.DEBIT, neft.type)
+        assertEquals("RAVI KUMAR", neft.counterparty)
+        val imps = p("Dear Customer, Rs 5,000.00 has been credited to beneficiary RAVI KUMAR from your A/c XX123 via IMPS.")!!
+        assertEquals(TxnType.DEBIT, imps.type)
+        assertEquals("RAVI KUMAR", imps.counterparty)
+        assertEquals("XX123", imps.account)
+    }
+
+    @Test fun moneyReceivedStaysReceived() {
+        fun type(body: String, sender: String) = TransactionParser.parse(body, sender)!!.type
+        assertEquals(TxnType.CREDIT, type("Rs 5,000 credited to HDFC Bank A/c XX1234 on 05-12-26 from VPA ravi@okicici", "HDFCBK"))
+        assertEquals(TxnType.CREDIT, type("Rs 5,000 credited to your A/c XX1234 by IMPS from ICICI Bank A/c XX9999 of RAVI", "HDFCBK"))
+        assertEquals(TxnType.CREDIT, type("Rs 500 has been credited to your Axis Bank account XX1234", "IPAYTM"))
+        assertEquals(TxnType.CREDIT, type("Refund of Rs 500 from FLIPKART has been credited to your card ending 1234.", "HSBCIN"))
+    }
+
+    @Test fun aCardBillPaidFromAnAccountIsADebitThere() {
+        for (body in listOf(
+            "Your payment of Rs 12,000.00 from HDFC Bank A/c XX1234 towards your HSBC Credit Card XX9999 is successful.",
+            "Rs.12000.00 paid from HDFC Bank A/c XX1234 towards your HSBC Credit Card XX9999 payment processed.",
+        )) {
+            val t = TransactionParser.parse(body, "HDFCBK")!!
+            assertEquals(body, TxnType.DEBIT, t.type)
+            assertEquals("XX1234", t.account)
+        }
+        // The card's own message is still money coming in.
+        assertEquals(TxnType.CREDIT, p("Payment of Rs 12,000 from your account has been received towards your HSBC Credit Card XX9999.")!!.type)
+    }
+
     @Test fun noAmountIgnored() {
         assertNull(p("Your card ending 1234 has been dispatched."))
     }
