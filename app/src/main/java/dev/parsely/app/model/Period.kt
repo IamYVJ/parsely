@@ -5,7 +5,7 @@ import java.time.Year
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
-/** The stretch of time a screen shows: a month, a year, a range of days, or all time. */
+/** The stretch of time a screen shows: a month, a year, a financial year, a range of days, or all time. */
 sealed interface Period {
     /** The first and last day, or null for all time. */
     val first: LocalDate?
@@ -34,6 +34,20 @@ sealed interface Period {
         override val key get() = "y$year"
         override fun previous() = InYear(year - 1)
         override fun next() = InYear(year + 1)
+    }
+
+    /** India's financial year: from 1 April of [start] to 31 March of the year after. */
+    data class FinancialYear(val start: Int) : Period {
+        override val first: LocalDate get() = LocalDate.of(start, 4, 1)
+        override val last: LocalDate get() = LocalDate.of(start + 1, 3, 31)
+        override val key get() = "f$start"
+        override fun previous() = FinancialYear(start - 1)
+        override fun next() = FinancialYear(start + 1)
+
+        companion object {
+            /** The financial year [day] is in. */
+            fun of(day: LocalDate) = FinancialYear(if (day.monthValue >= 4) day.year else day.year - 1)
+        }
     }
 
     /** The days from [first] to [last], both included. */
@@ -81,6 +95,7 @@ sealed interface Period {
                 key == null -> thisMonth(today)
                 key == "all" -> AllTime
                 key.startsWith("y") -> InYear(Year.parse(key.drop(1)).value)
+                key.startsWith("f") -> FinancialYear(Year.parse(key.drop(1)).value)
                 key.startsWith("r") -> key.drop(1).split("..").let { (a, b) -> Range(LocalDate.parse(a), LocalDate.parse(b)) }
                 else -> Month(YearMonth.parse(key))
             }

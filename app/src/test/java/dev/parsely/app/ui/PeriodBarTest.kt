@@ -53,6 +53,18 @@ class PeriodBarTest {
         rule.onNodeWithContentDescription("Previous period").assertIsNotEnabled()
     }
 
+    @Test fun switchesToTheFinancialYear() {
+        shown = Period.Month(YearMonth.of(2026, 2))
+        show()
+        rule.onNodeWithText("Period").performClick()
+        rule.onNodeWithText("Financial year").performClick()
+        rule.onNodeWithText("FY 2025–26").assertExists()
+        rule.onNodeWithContentDescription("Next period").performClick()
+        rule.onNodeWithText("FY 2026–27").assertExists()
+        rule.onNodeWithContentDescription("Next period").assertIsNotEnabled()
+        assertEquals("FY 2099–00", periodLabel(Period.FinancialYear(2099)))
+    }
+
     @Test fun customRangeOpensThePicker() {
         show()
         rule.onNodeWithText("Period").performClick()

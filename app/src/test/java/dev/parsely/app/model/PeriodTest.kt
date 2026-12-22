@@ -61,4 +61,26 @@ class PeriodTest {
         assertFalse(Period.Month(YearMonth.of(2027, 1)).startedBy(today))
         assertTrue(Period.AllTime.startedBy(today))
     }
+
+    @Test fun aFinancialYearRunsFromAprilToMarch() {
+        val fy = Period.FinancialYear(2026)
+        assertEquals(LocalDate.of(2026, 4, 1), fy.first)
+        assertEquals(LocalDate.of(2027, 3, 31), fy.last)
+        assertEquals(fy, Period.FinancialYear.of(LocalDate.of(2026, 4, 1)))
+        assertEquals(fy, Period.FinancialYear.of(LocalDate.of(2027, 3, 31)))
+        assertEquals(Period.FinancialYear(2025), Period.FinancialYear.of(LocalDate.of(2026, 3, 31)))
+        assertEquals(fy, Period.parse(fy.key))
+        assertEquals(Period.FinancialYear(2025), fy.previous())
+        assertEquals(Period.FinancialYear(2027), fy.next())
+        assertEquals(null, fy.budgetMonth)
+    }
+
+    @Test fun aFinancialYearHoldsItsFirstAndLastDayOnly() {
+        fun at(d: LocalDate) = d.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val fy = Period.FinancialYear(2026)
+        assertFalse(fy.contains(at(LocalDate.of(2026, 3, 31))))
+        assertTrue(fy.contains(at(LocalDate.of(2026, 4, 1))))
+        assertTrue(fy.contains(at(LocalDate.of(2027, 3, 31))))
+        assertFalse(fy.contains(at(LocalDate.of(2027, 4, 1))))
+    }
 }

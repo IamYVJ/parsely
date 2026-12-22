@@ -55,9 +55,9 @@ Website: https://iamyvj.github.io/parsely/
   change its amount, or say it is *Not a transaction*. The correction is kept when messages are read again, holds for
   every message about that payment, and can be undone at once or later. A message marked as not a transaction is under
   *All messages*, where *Count it again* brings it back.
-- **Periods**: a category and *Spending by label* show one month at first. *Period* switches to a year, a custom
-  range of days (picked in a calendar, or typed) or all time; the arrows step to the period before or after,
-  of the same length. Budgets show only for a single month.
+- **Periods**: a category and *Spending by label* show one month at first. *Period* switches to a year, a
+  financial year (April to March), a custom range of days (picked in a calendar, or typed) or all time; the arrows
+  step to the period before or after, of the same length. Budgets show only for a single month.
 - **Category**: credits and debits grouped by day, with Spent and Received for the period. Switch to
   *All messages* to also see that sender's non-transaction messages. Tap a row to see the original SMS.
   When a category holds more than one card, pick *All cards* to see them together, with a subtotal per card,

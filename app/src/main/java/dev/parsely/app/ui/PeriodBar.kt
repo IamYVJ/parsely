@@ -38,7 +38,7 @@ import java.time.format.DateTimeFormatter
 
 /**
  * Picks the period a screen shows. The arrows step to the period before or after, of the same kind
- * and length; the menu switches between a month, a year, a range of days and all time.
+ * and length; the menu switches between a month, a year, a financial year, a range of days and all time.
  */
 @Composable
 internal fun PeriodBar(period: Period, onChange: (Period) -> Unit, today: LocalDate = LocalDate.now()) {
@@ -67,6 +67,10 @@ internal fun PeriodBar(period: Period, onChange: (Period) -> Unit, today: LocalD
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Month") }, onClick = { menu = false; onChange(Period.Month(YearMonth.from(anchor))) })
                 DropdownMenuItem(text = { Text("Year") }, onClick = { menu = false; onChange(Period.InYear(anchor.year)) })
+                DropdownMenuItem(
+                    text = { Text("Financial year") },
+                    onClick = { menu = false; onChange(Period.FinancialYear.of(anchor)) },
+                )
                 DropdownMenuItem(text = { Text("Custom range…") }, onClick = { menu = false; picking = true })
                 DropdownMenuItem(text = { Text("All time") }, onClick = { menu = false; onChange(Period.AllTime) })
             }
@@ -120,10 +124,11 @@ private fun RangeDialog(initial: Period.Range?, today: LocalDate, onDismiss: () 
 private val dayMonth = DateTimeFormatter.ofPattern("d MMM")
 private val dayMonthYear = DateTimeFormatter.ofPattern("d MMM yyyy")
 
-/** "December 2026", "2026", "5 Jan – 10 Feb 2026" or "All time". */
+/** "December 2026", "2026", "FY 2026–27", "5 Jan – 10 Feb 2026" or "All time". */
 fun periodLabel(period: Period, today: LocalDate = LocalDate.now()): String = when (period) {
     is Period.Month -> monthLabel(period.month)
     is Period.InYear -> period.year.toString()
+    is Period.FinancialYear -> "FY ${period.start}–${"%02d".format((period.start + 1) % 100)}"
     is Period.AllTime -> "All time"
     is Period.Range -> when {
         period.first == period.last -> period.first.format(dayMonthYear)
