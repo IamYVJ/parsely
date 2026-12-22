@@ -128,6 +128,13 @@ object TransactionParser {
     // doctor's name ("Dr Iyer") or a running-balance "CR" isn't read as a transaction.
     private val drCrRx = Regex("""(?i)(?:$CUR$GAP[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(dr|cr)\b|\b(dr|cr)\.?\s*$CUR$GAP[0-9])""")
 
+    // SBI: "Your A/C XXXXX561234 has credit for BY SALARY of Rs 50,000.00", "has a debit by transfer of Rs 500.00".
+    // The account before it and the amount right after are both needed, so "has credit for purchases" isn't one.
+    private val hasEntryRx = Regex(
+        """(?i)\b(?:a/c|acct|account)\b[^;]{0,30}?\bhas\s+(?:an?\s+)?(credit|debit)\s+(?:for|by)\s+(?:by\s+)?""" +
+            """([a-z][a-z0-9&'/\- ]{0,40}?)\s+(?:of|for)\s+$CUR$GAP[0-9][0-9,]*(?:\.[0-9]{1,2})?""",
+    )
+
     // A payment that clears a credit card bill is money coming in to the card.
     private val cardPaymentRx = Regex(
         """(?i)\bcredit card\b.*\bpayment\b.*\b(?:received|processed|successful(?:ly)?)\b|""" +
@@ -218,6 +225,10 @@ object TransactionParser {
             if (word == "dr" && (debitAt < 0 || at < debitAt)) debitAt = at
             if (word == "cr" && (creditAt < 0 || at < creditAt)) creditAt = at
         }
+        val entry = hasEntryRx.find(text)
+        if (debitAt < 0 && creditAt < 0) entry?.let {
+            if (it.groupValues[1].equals("debit", ignoreCase = true)) debitAt = it.range.first else creditAt = it.range.first
+        }
         if (debitAt < 0 && creditAt < 0) moneyTransferRx.find(text)?.let { debitAt = it.range.first }
         if (debitAt < 0 && creditAt < 0) return null
 
@@ -275,7 +286,7 @@ object TransactionParser {
 
         val sentences = said.split(sentenceEnd)
         fun isLater(s: String) = futureRx.containsMatchIn(s) || convertRx.containsMatchIn(s)
-        val moved = sentences.indexOfFirst { movedRx.containsMatchIn(it) && !isLater(it) }
+        val moved = sentences.indexOfFirst { (movedRx.containsMatchIn(it) || hasEntryRx.containsMatchIn(it)) && !isLater(it) }
         val future = sentences.indexOfFirst { isLater(it) }
         // "Rs 649 deducted ... Next payment will be charged on 05-01-27" is a payment; the other way round it isn't.
         if (future >= 0 && (moved < 0 || future < moved)) return true
@@ -329,6 +340,11 @@ object TransactionParser {
     }
 
     private fun counterparty(text: String, type: TxnType): String? {
+        hasEntryRx.find(text)?.let { m ->
+            // What the entry is for, such as SALARY, unless it only says how the money came: then who sent it may follow.
+            val name = clean(m.groupValues[2])?.takeIf { it.lowercase() !in Refunds.generic }
+            return name ?: counterparty(text.substring(m.range.last + 1), type)
+        }
         val order = when (type) {
             TxnType.DEBIT -> listOf(holderRx, atRx, onDateOnRx, semiNameRx, toRx, infoRx, afterTimeRx)
             TxnType.CREDIT -> listOf(fromRx, infoRx, atRx, semiNameRx, afterTimeRx)

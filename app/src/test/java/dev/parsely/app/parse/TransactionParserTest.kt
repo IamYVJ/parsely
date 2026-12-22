@@ -413,6 +413,43 @@ class TransactionParserTest {
         assertNull(p("Card XX1234 used at SHOP. To report FRAUD 18002586161"))
     }
 
+    @Test fun sbiSalaryIsACredit() {
+        val t = TransactionParser.parse("Your A/C XXXXX561234 has credit for BY SALARY of Rs 50,000.00 on 01/12/26. Avl Bal Rs 60,000.00.-SBI", "SBIINB")!!
+        assertEquals(TxnType.CREDIT, t.type)
+        assertEquals(50000.0, t.amount, 0.001)
+        assertEquals("SALARY", t.counterparty)
+        assertEquals("XX1234", t.account)
+        assertEquals(60000.0, t.balance!!, 0.001)
+        assertEquals(false, t.refund)
+    }
+
+    @Test fun sbiAccountEntries() {
+        fun check(body: String, type: TxnType, amount: Double, name: String?) {
+            val t = p(body)
+            assertEquals(body, type, t?.type)
+            assertEquals(body, amount, t!!.amount, 0.001)
+            assertEquals(body, name, t.counterparty)
+        }
+        check("Your A/C XXXXX561234 has a credit by Transfer of Rs 5,000.00 on 05/12/26 by ANIL SHARMA. Avl Bal Rs 65,000.00.-SBI", TxnType.CREDIT, 5000.0, "ANIL SHARMA")
+        check("Your A/C XXXXX561234 has credit for NEFT of Rs 5,000.00 on 05/12/26. Avl Bal Rs 65,000.00.-SBI", TxnType.CREDIT, 5000.0, null)
+        check("Your A/C ending 1234 has credit by Cash of Rs 2,000 on 05/12/26.-SBI", TxnType.CREDIT, 2000.0, "Cash")
+        check("Your A/C XXXXX561234 has a debit by transfer of Rs 1,500.00 on 05/12/26. Avl Bal Rs 9,000.00.-SBI", TxnType.DEBIT, 1500.0, null)
+        check("Your A/C XXXXX561234 has debit for ATM WDL of Rs 1,500.00 on 05/12/26.-SBI", TxnType.DEBIT, 1500.0, "ATM WDL")
+        // A footer doesn't hide it.
+        check("Your A/C XXXXX561234 has credit for BY SALARY of Rs 50,000.00 on 01/12/26. Get 5% cashback with SBI Card.", TxnType.CREDIT, 50000.0, "SALARY")
+    }
+
+    @Test fun creditOnOfferIsNotAnEntry() {
+        for (body in listOf(
+            "Your A/C XXXXX561234 has credit for purchases of up to Rs 50,000. Apply now.",
+            "Your A/C XXXXX561234 has a pre-approved credit for a loan of Rs 5,00,000.",
+            "Your card XX1234 has credit for a purchase limit of Rs 50,000.",
+            "Your A/C XXXXX561234 has credit for 500 reward points.",
+            "Your A/C XXXXX561234 will have credit for BY SALARY of Rs 50,000.00 on 01/12/26.",
+            "123456 is the OTP to check whether your A/C XXXXX561234 has credit for BY SALARY of Rs 50,000.00",
+        )) assertNull(body, p(body))
+    }
+
     @Test fun noAmountIgnored() {
         assertNull(p("Your card ending 1234 has been dispatched."))
     }
