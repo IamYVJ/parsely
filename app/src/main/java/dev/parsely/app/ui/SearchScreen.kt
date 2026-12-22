@@ -33,15 +33,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import dev.parsely.app.data.Correction
 import dev.parsely.app.model.*
 
 /** Finds transactions in every category and month by merchant, amount, card or message text. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions) {
+fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions, onCorrect: (Entry, Correction?) -> Unit = { _, _ -> }) {
     var query by rememberSaveable { mutableStateOf("") }
     var expanded by remember { mutableStateOf(setOf<Long>()) }
     var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
+    var correcting by remember { mutableStateOf<Entry?>(null) }
     val results = remember(state.entries, state.tags, state.cardNames, state.categories, query) { state.search(query) }
     val totals = remember(results) { results.totals() }
     val byMonth = remember(results) { results.groupBy { yearMonth(it.sms.date) } }
@@ -122,11 +124,15 @@ fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions)
                             withDate = true,
                             label = state.labelOf(e)?.name,
                             onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.spendName ?: k) } },
+                            onCorrect = { correcting = e },
                         )
                     }
                 }
             }
         }
+    }
+    correcting?.let { e ->
+        CorrectDialog(e, onDismiss = { correcting = null }, onCorrect = { onCorrect(e, it); correcting = null })
     }
     labelTarget?.let { target ->
         LabelDialogFor(target, state.labels, state.merchantLabels, labelActions, onDismiss = { labelTarget = null })

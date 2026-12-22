@@ -3,6 +3,7 @@ package dev.parsely.app.model
 import dev.parsely.app.data.AccountInfo
 import dev.parsely.app.data.Cards
 import dev.parsely.app.data.Category
+import dev.parsely.app.data.Correction
 import dev.parsely.app.data.Label
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Sms
@@ -34,6 +35,10 @@ data class Entry(
     val refunded: Double = 0.0,
     /** For messages about one payment, the message that stands for them all, itself included; see [linkEntries]. */
     val sameAs: Long? = null,
+    /** What the user said about this message, or about another one on the same payment. */
+    val correction: Correction? = null,
+    /** For a corrected message, the transaction as the parser read it. */
+    val original: Transaction? = null,
 )
 
 /** The purchase a refund was matched to. */
@@ -90,6 +95,8 @@ data class UiState(
     val merchantLabels: Map<String, String> = emptyMap(),
     /** Tag suggestions the user said no to; see [TagSuggestion.dismissKey]. */
     val dismissedSuggestions: Set<String> = emptySet(),
+    /** Message key to what the user said about it; see [Correction]. */
+    val corrections: Map<String, Correction> = emptyMap(),
 ) {
     fun cardName(senderKey: String, account: String): String = Cards.nameOf(cardNames, senderKey, account)
 
@@ -105,6 +112,16 @@ data class UiState(
         names = Cards.forSender(cardNames, senderKey),
         aliases = Cards.forSender(aliases, senderKey),
     )
+
+    /**
+     * [corrections] with [e]'s set to [c], or taken away with null. It holds for the payment, so it replaces
+     * what was said on any other message about it.
+     */
+    fun correctionsWith(e: Entry, c: Correction?): Map<String, Correction> {
+        val payment = if (e.sameAs == null) listOf(e) else entries.filter { it.sameAs == e.sameAs }
+        val rest = corrections - payment.map { it.sms.key }.toSet()
+        return if (c == null) rest else rest + (e.sms.key to c)
+    }
 
     fun categoryOf(e: Entry): String? = Tags.categoryOf(tags, e.senderKey, e.account)
 

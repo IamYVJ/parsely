@@ -51,6 +51,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.parsely.app.data.Correction
 import dev.parsely.app.model.*
 import java.time.Duration
 import java.time.LocalDate
@@ -123,6 +124,15 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                 if (r == SnackbarResult.ActionPerformed) undo()
             }
         }
+        val onCorrect = { e: Entry, c: Correction? ->
+            val before = vm.correct(e, c)
+            val done = when {
+                c == null -> "Back to how the message was read"
+                c.ignored -> "Marked as not a transaction"
+                else -> "Message corrected"
+            }
+            offerUndo(done) { vm.undoCorrect(before) }
+        }
         val suggestionActions = remember(vm) {
             SuggestionActions(
                 accept = { groups ->
@@ -153,7 +163,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                 today = today,
             )
             Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop, today = today)
-            Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions)
+            Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions, onCorrect = onCorrect)
             Screen.Labels -> LabelsScreen(
                 state = state,
                 onBack = ::pop,
@@ -180,6 +190,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                 onAddCategory = vm::addCategory,
                 onSaveSender = vm::saveSender,
                 labelActions = labelActions,
+                onCorrect = onCorrect,
             )
             is Screen.CategoryDetail -> {
                 val category = state.categories.firstOrNull { it.id == screen.id }
@@ -199,6 +210,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                         onAddCategory = vm::addCategory,
                         onSaveSender = vm::saveSender,
                         labelActions = labelActions,
+                        onCorrect = onCorrect,
                     )
                 }
             }

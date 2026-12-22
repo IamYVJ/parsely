@@ -1,5 +1,6 @@
 package dev.parsely.app.model
 
+import dev.parsely.app.data.Correction
 import dev.parsely.app.parse.Banks
 import dev.parsely.app.parse.RefundCandidate
 import dev.parsely.app.parse.Refunds
@@ -12,10 +13,26 @@ import dev.parsely.app.parse.Transfers
  * and refunds to the purchases they give money back for ([Entry.refundOf], [Entry.refunded]).
  * A refund is never a transfer, and a transfer is never refunded.
  *
- * Several messages about one payment ([Entry.sameAs]) are linked as one.
+ * Several messages about one payment ([Entry.sameAs]) are linked as one. The user's [corrections], by
+ * message key, are made first and hold for every message about the payment.
  */
-fun linkEntries(entries: List<Entry>): List<Entry> {
+fun linkEntries(entries: List<Entry>, corrections: Map<String, Correction> = emptyMap()): List<Entry> {
+    // Told by what the messages say, so correcting one of a pair doesn't make them two payments.
     val same = samePayments(entries)
+    return link(if (corrections.isEmpty()) entries else correct(entries, same, corrections), same)
+}
+
+private fun correct(entries: List<Entry>, same: Map<Long, Long>, corrections: Map<String, Correction>): List<Entry> {
+    val own = entries.filter { it.txn != null }.mapNotNull { e -> corrections[e.sms.key]?.let { (same[e.sms.id] ?: e.sms.id) to it } }.toMap()
+    if (own.isEmpty()) return entries
+    return entries.map { e ->
+        val t = e.txn ?: return@map e
+        val c = own[same[e.sms.id] ?: e.sms.id] ?: return@map e
+        e.copy(txn = c.applyTo(t), correction = c, original = t)
+    }
+}
+
+private fun link(entries: List<Entry>, same: Map<Long, Long>): List<Entry> {
     if (same.isEmpty()) return linkPayments(entries)
     val linked = linkPayments(entries.filter { (same[it.sms.id] ?: it.sms.id) == it.sms.id }).associateBy { it.sms.id }
     return entries.map { e ->

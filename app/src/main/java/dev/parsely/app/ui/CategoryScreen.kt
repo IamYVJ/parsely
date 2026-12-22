@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
+import dev.parsely.app.data.Correction
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Tags
 import dev.parsely.app.model.*
@@ -78,6 +79,7 @@ fun CategoryScreen(
     onAddCategory: (name: String) -> Category?,
     onSaveSender: (senderKey: String, edit: SenderEdit, listed: Collection<String>) -> Unit,
     labelActions: LabelActions,
+    onCorrect: (Entry, Correction?) -> Unit = { _, _ -> },
 ) {
     // Period shown, saved as its key; see Period.parse.
     var periodKey by rememberSaveable { mutableStateOf(Period.thisMonth().key) }
@@ -97,6 +99,7 @@ fun CategoryScreen(
     // The card whose tag dialog is open from a transaction: sender key and account.
     var cardDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
+    var correcting by remember { mutableStateOf<Entry?>(null) }
 
     val all = remember(state.entries, state.tags, categoryIds) { state.entriesFor(categoryIds) }
     // With more than one sender, a card is labelled with its sender too.
@@ -258,6 +261,7 @@ fun CategoryScreen(
                         onCard = if (!cardAction || acct == null) null else { { cardDialog = e.senderKey to acct } },
                         label = state.labelOf(e)?.name,
                         onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.spendName ?: k) } },
+                        onCorrect = { if (e.txn != null) correcting = e else onCorrect(e, null) },
                     )
                 }
             }
@@ -285,6 +289,10 @@ fun CategoryScreen(
 
     labelTarget?.let { target ->
         LabelDialogFor(target, state.labels, state.merchantLabels, labelActions, onDismiss = { labelTarget = null })
+    }
+
+    correcting?.let { e ->
+        CorrectDialog(e, onDismiss = { correcting = null }, onCorrect = { onCorrect(e, it); correcting = null })
     }
 
     if (renaming) {
@@ -417,6 +425,8 @@ internal fun EntryRow(
     label: String? = null,
     /** Opens the label picker; null when the message names no merchant. */
     onLabel: (() -> Unit)? = null,
+    /** Opens the correction dialog, or counts a message marked as not a transaction again. */
+    onCorrect: (() -> Unit)? = null,
 ) {
     val time = if (withDate) shortDateTime(entry.sms.date) else timeOf(entry.sms.date)
     val t = entry.txn
@@ -469,6 +479,7 @@ internal fun EntryRow(
                             entry.senderKey,
                             if (entry.transferWith != null) "Between your accounts" else null,
                             refundNote(entry),
+                            if (entry.correction != null) "Corrected" else null,
                             label,
                             extra,
                         ).joinToString(" · "),
@@ -483,7 +494,16 @@ internal fun EntryRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        listOfNotNull(time, entry.senderKey, if (entry.sameAs != null) "Payment counted from another message" else null, extra)
+                        listOfNotNull(
+                            time,
+                            entry.senderKey,
+                            when {
+                                entry.correction?.ignored == true -> "Marked as not a transaction"
+                                entry.sameAs != null -> "Payment counted from another message"
+                                else -> null
+                            },
+                            extra,
+                        )
                             .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -515,6 +535,11 @@ internal fun EntryRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 48.dp),
             )
+        }
+        if (open && onCorrect != null && (t != null || entry.correction?.ignored == true)) {
+            TextButton(onClick = onCorrect, modifier = Modifier.padding(start = 40.dp)) {
+                Text(if (t != null) "Correct this message" else "Count it again")
+            }
         }
         if (open && onLabel != null && t != null) {
             TextButton(onClick = onLabel, modifier = Modifier.padding(start = 40.dp)) {

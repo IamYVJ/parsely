@@ -1,6 +1,7 @@
 package dev.parsely.app.data
 
 import android.content.Context
+import dev.parsely.app.parse.TxnType
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -151,6 +152,30 @@ class TagStore(context: Context) {
         putMap(KEY_MERCHANT_LABELS, now)
     }
 
+    /** Message key (see [Sms.key]) to what the user said about it. */
+    fun corrections(): Map<String, Correction> {
+        val o = JSONObject(prefs.getString(KEY_CORRECTIONS, "{}") ?: "{}")
+        return o.keys().asSequence().associateWith { correctionOf(o.getJSONObject(it)) }
+    }
+
+    fun setCorrections(map: Map<String, Correction>) {
+        val o = JSONObject()
+        map.forEach { (key, c) ->
+            o.put(key, JSONObject().apply {
+                if (c.ignored) put("ignored", true)
+                c.type?.let { put("type", it.name) }
+                c.amount?.let { put("amount", it) }
+            })
+        }
+        prefs.edit().putString(KEY_CORRECTIONS, o.toString()).apply()
+    }
+
+    private fun correctionOf(o: JSONObject) = Correction(
+        ignored = o.optBoolean("ignored"),
+        type = if (o.has("type")) TxnType.valueOf(o.getString("type")) else null,
+        amount = if (o.has("amount")) o.getDouble("amount") else null,
+    )
+
     private fun saveLabels(list: List<Label>) {
         val arr = JSONArray()
         list.forEach { arr.put(JSONObject().put("id", it.id).put("name", it.name)) }
@@ -188,5 +213,6 @@ class TagStore(context: Context) {
         const val KEY_DISMISSED = "dismissed_suggestions"
         const val KEY_LABELS = "labels"
         const val KEY_MERCHANT_LABELS = "merchant_labels"
+        const val KEY_CORRECTIONS = "corrections"
     }
 }

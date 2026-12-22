@@ -50,6 +50,10 @@ Website: https://iamyvj.github.io/parsely/
   or the one picked. Tap a bar to read its amount.
 - **Available**: the latest balance or limit left the bank reported, per card under *By card*, or in the
   summary when one card is in view.
+- **Correct a message**: tap a transaction and choose *Correct this message* to switch it between spent and received,
+  change its amount, or say it is *Not a transaction*. The correction is kept when messages are read again, holds for
+  every message about that payment, and can be undone at once or later. A message marked as not a transaction is under
+  *All messages*, where *Count it again* brings it back.
 - **Periods**: a category and *Spending by label* show one month at first. *Period* switches to a year, a custom
   range of days (picked in a calendar, or typed) or all time; the arrows step to the period before or after,
   of the same length. Budgets show only for a single month.

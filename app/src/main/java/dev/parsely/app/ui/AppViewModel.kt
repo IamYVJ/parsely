@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import dev.parsely.app.data.AccountInfo
 import dev.parsely.app.data.Cards
 import dev.parsely.app.data.Category
+import dev.parsely.app.data.Correction
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Sms
 import dev.parsely.app.data.SmsRepository
@@ -45,6 +46,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             labels = store.labels(),
             merchantLabels = store.merchantLabels(),
             dismissedSuggestions = store.dismissedSuggestions(),
+            corrections = store.corrections(),
         ),
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -64,11 +66,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Rebuilds entries from the last inbox read, e.g. after cards were merged. */
     private suspend fun rebuild() {
         val aliases = _state.value.aliases
-        val (entries, senders) = withContext(Dispatchers.Default) { build(inbox, aliases) }
+        val corrections = _state.value.corrections
+        val (entries, senders) = withContext(Dispatchers.Default) { build(inbox, aliases, corrections) }
         _state.update { it.copy(loading = false, entries = entries, senders = senders) }
     }
 
-    private fun build(inbox: List<Sms>, aliases: Map<String, String>): Pair<List<Entry>, List<SenderInfo>> {
+    private fun build(
+        inbox: List<Sms>,
+        aliases: Map<String, String>,
+        corrections: Map<String, Correction>,
+    ): Pair<List<Entry>, List<SenderInfo>> {
         // Raw card per message, before merges.
         val raw = HashMap<Long, String?>()
         val entries = inbox.map { m ->
@@ -85,7 +92,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             raw[m.id] = acct
             Entry(m, key, acct?.let { Cards.resolve(aliases, key, it) }, txn, bill = bill)
         }
-        val linked = linkEntries(entries)
+        val linked = linkEntries(entries, corrections)
         return linked to senders(linked, raw, aliases)
     }
 
@@ -187,6 +194,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 labels = store.labels(),
                 merchantLabels = store.merchantLabels(),
                 dismissedSuggestions = store.dismissedSuggestions(),
+                corrections = store.corrections(),
             )
         }
     }
@@ -195,6 +203,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setBudget(categoryId: String, amount: Double?) {
         store.setBudget(categoryId, amount)
         refreshTags()
+    }
+
+    /** Corrects how [e] was read, or with null goes back to it; returns what [undoCorrect] needs. */
+    fun correct(e: Entry, c: Correction?): Map<String, Correction> {
+        val before = store.corrections()
+        undoCorrect(_state.value.correctionsWith(e, c))
+        return before
+    }
+
+    fun undoCorrect(corrections: Map<String, Correction>) {
+        store.setCorrections(corrections)
+        refreshTags()
+        viewModelScope.launch { rebuild() }
     }
 
     /** Gives merchant [merchantKey] label [labelId], or with null none. */
