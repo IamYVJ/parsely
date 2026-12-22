@@ -56,7 +56,7 @@ data class MerchantTotal(
 )
 
 /**
- * Money spent per merchant, most first, in the currency spent most. Transfers between two accounts
+ * Money spent per merchant, most first, in one currency; see [mainCurrency]. Transfers between two accounts
  * that are both in the list are left out, as in [totals]; so are debits that name no merchant.
  * Refunds matched to a purchase are taken off its merchant; a merchant refunded in full drops out.
  */
@@ -85,7 +85,7 @@ fun List<Entry>.topMerchants(): List<MerchantTotal> {
 /** A debit's amount, or a matched refund's as a negative; see [spending]. */
 internal val Entry.signedSpend: Double get() = if (txn!!.type == TxnType.DEBIT) txn.amount else -txn.amount
 
-/** Debits and matched refunds that pass [keep], and the currency spent most in them. */
+/** Debits and matched refunds that pass [keep], and the currency to add them up in; see [mainCurrency]. */
 internal class Spending(val entries: List<Entry>, val currency: String?)
 
 /**
@@ -99,9 +99,16 @@ internal fun List<Entry>.spending(keep: (Entry) -> Boolean = { true }): Spending
         t != null && (t.type == TxnType.DEBIT || e.isMatchedRefund) &&
             !(e.transferWith != null && e.transferWith in ids) && keep(e)
     }
-    val currency = list.groupBy { it.txn!!.currency }.maxByOrNull { (_, es) -> es.sumOf { it.signedSpend } }?.key
+    val currency = mainCurrency(list.groupBy { it.txn!!.currency }.mapValues { (_, es) -> es.sumOf { it.signedSpend } })
     return Spending(list, currency)
 }
+
+/**
+ * The currency to show when only one fits: rupees when there are any, or else the one spent most.
+ * Amounts in different currencies can't be compared, so 3,000 yen don't outweigh 2,000 rupees.
+ */
+internal fun mainCurrency(spent: Map<String, Double>): String? =
+    if ("INR" in spent) "INR" else spent.maxByOrNull { it.value }?.key
 
 /** Whether [e] is a transaction with the merchant grouped under [key] by [topMerchants], or a refund of one. */
 fun Entry.isMerchant(key: String): Boolean {

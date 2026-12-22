@@ -113,6 +113,21 @@ class ModelTest {
         assertNull((all + e("HDFCBK", null, TxnType.DEBIT, 10.0, balance = 500.0)).latestAvailable("HDFCBK|"))
     }
 
+    @Test fun aLimitInRupeesStaysInRupeesAfterAForeignPurchase() {
+        val e = e("ICICIB", "XX1", TxnType.DEBIT)
+        val usd = e.copy(txn = Transaction(TxnType.DEBIT, 20.0, "USD", "OpenAI", "XX1", 200000.0, balanceCurrency = "INR"))
+        assertEquals(Money(200000.0, "INR"), listOf(usd).latestAvailable("ICICIB|XX1"))
+    }
+
+    @Test fun rupeesAreChartedBesideABiggerNumberOfYen() {
+        val inr = e("HDFCBK", "XX1", TxnType.DEBIT, 2000.0)
+        val yen = e("HDFCBK", "XX1", TxnType.DEBIT).let { it.copy(txn = it.txn!!.copy(amount = 30000.0, currency = "JPY")) }
+        val t = monthlySpent(listOf(inr, yen), YearMonth.parse("2026-12"), 6)
+        assertEquals("INR", t.currency)
+        assertTrue(t.otherCurrencies)
+        assertEquals("JPY", monthlySpent(listOf(yen), YearMonth.parse("2026-12"), 6).currency)
+    }
+
     @Test fun monthlySpentCoversTheWindow() {
         val list = listOf(
             e("HDFCBK", "XX1", TxnType.DEBIT, 100.0, "2026-12"),

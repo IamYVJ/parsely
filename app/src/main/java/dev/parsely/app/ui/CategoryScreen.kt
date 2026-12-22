@@ -504,7 +504,7 @@ internal fun EntryRow(
             Spacer(Modifier.height(8.dp))
             t.balance?.let {
                 Text(
-                    "Balance / available limit after: ${money(it, t.currency)}",
+                    "Balance / available limit after: ${money(it, t.balanceCurrency)}",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Spacer(Modifier.height(4.dp))

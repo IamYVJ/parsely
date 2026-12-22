@@ -393,6 +393,26 @@ class TransactionParserTest {
         assertNull(ref("Rs 500 debited from A/c XX1234. SMS BLOCKUPI to 919951860002"))
     }
 
+    @Test fun theLimitKeepsItsOwnCurrency() {
+        val t = p("USD 20.00 spent using ICICI Bank Card XX1234 on 05-Dec-26 on OPENAI. Avl Limit: INR 2,00,000.00. If not you, call 1800 2662")!!
+        assertEquals("USD", t.currency)
+        assertEquals(200000.0, t.balance!!, 0.001)
+        assertEquals("INR", t.balanceCurrency)
+    }
+
+    @Test fun otherCurrenciesAreRead() {
+        val thb = p("Thank you for using HSBC Credit Card ending 1234 for THB 1,250.50 at 7 ELEVEN on 18-12-2026. Your available limit is INR 98,749.50.")!!
+        assertEquals("THB", thb.currency)
+        assertEquals(1250.50, thb.amount, 0.001)
+        assertEquals("INR", thb.balanceCurrency)
+        assertEquals("JPY", p("JPY 3,000.00 spent using ICICI Bank Card XX1234 on 05-Dec-26 on LAWSON. Avl Limit: INR 2,00,000.00.")!!.currency)
+    }
+
+    @Test fun wordsAreNotCurrencies() {
+        assertNull(p("Your card XX1234 was used for a payment. To report fraud 18002586161"))
+        assertNull(p("Card XX1234 used at SHOP. To report FRAUD 18002586161"))
+    }
+
     @Test fun noAmountIgnored() {
         assertNull(p("Your card ending 1234 has been dispatched."))
     }

@@ -39,7 +39,7 @@ fun List<Entry>.cardKeys(): List<String> =
  */
 fun List<Entry>.latestAvailable(key: String): Money? =
     firstOrNull { it.account != null && it.cardKey() == key && it.txn?.balance != null }
-        ?.txn?.let { Money(it.balance!!, it.currency) }
+        ?.txn?.let { Money(it.balance!!, it.balanceCurrency) }
 
 /**
  * "By card" lines for [cards]: totals from [period] (e.g. one month), latest available amount from

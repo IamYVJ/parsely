@@ -18,6 +18,8 @@ data class Transaction(
     val cardPayment: Boolean = false,
     /** The payment's own number, when given: 12 digits for UPI and IMPS, or a NEFT/RTGS UTR. Both banks quote the same one. */
     val ref: String? = null,
+    /** The currency of [balance]: a card's limit is in rupees after a purchase in dollars too. */
+    val balanceCurrency: String = currency,
 )
 
 /**
@@ -28,7 +30,9 @@ data class Transaction(
  */
 object TransactionParser {
 
-    private const val CUR = """(?:INR|Rs\.?|₹|USD|US\$|\$|EUR|€|GBP|£|AED|SGD)"""
+    // Codes of other currencies count in capitals only, and not inside a word: "report fraud 1800..." isn't dollars.
+    private const val CODES = """(?-i:(?<![A-Za-z])(?:THB|JPY|AUD|CAD|CHF|CNY|HKD|MYR|IDR|NZD|LKR|NPR|BDT|VND|KRW|PHP|TWD|SAR|QAR|OMR|KWD|BHD|ZAR|SEK|NOK|DKK))"""
+    private const val CUR = """(?:INR|Rs\.?|₹|USD|US\$|\$|EUR|€|GBP|£|AED|SGD|$CODES)"""
     /** Between the currency and the number: "Rs 90", "Rs:90", "INR. 90". */
     internal const val GAP = """\s*[.:]?\s*"""
     private const val NUM = """([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
@@ -240,7 +244,7 @@ object TransactionParser {
         val amounts = findAmounts(text)
         val txnAmount = amounts.firstOrNull { !it.isBalance } ?: return null
         if (txnAmount.value <= 0.0) return null
-        val balance = amounts.firstOrNull { it.isBalance && it.start > txnAmount.start }?.value
+        val balance = amounts.firstOrNull { it.isBalance && it.start > txnAmount.start }
 
         return Transaction(
             type = type,
@@ -250,10 +254,11 @@ object TransactionParser {
             counterparty = if (cardPayment) null
             else counterparty(text, type)?.takeUnless { paysCard && it.equals("credit", ignoreCase = true) },
             account = accountOf(text, senderKey),
-            balance = balance,
+            balance = balance?.value,
             refund = refund,
             cardPayment = cardPayment || paysCard,
             ref = refOf(text),
+            balanceCurrency = balance?.currency ?: txnAmount.currency,
         )
     }
 

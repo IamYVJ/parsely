@@ -33,8 +33,8 @@ data class LabelTotal(
 )
 
 /**
- * Spending in [entries] per label, most first, with unlabelled spending last. In the currency spent
- * most; transfers between two accounts that are both in [entries] are left out, as in [totals], and
+ * Spending in [entries] per label, most first, with unlabelled spending last. In one currency,
+ * see [mainCurrency]; transfers between two accounts that are both in [entries] are left out, as in [totals], and
  * refunds matched to a purchase are taken off its merchant's label.
  */
 fun UiState.spendingByLabel(entries: List<Entry>): List<LabelTotal> {
