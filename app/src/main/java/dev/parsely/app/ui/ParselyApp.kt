@@ -82,7 +82,12 @@ private fun rememberToday(): LocalDate {
 }
 
 @Composable
-fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), lock: LockControl = LockControl()) {
+fun ParselyApp(
+    hasSmsPermission: () -> Boolean,
+    vm: AppViewModel = viewModel(),
+    lock: LockControl = LockControl(),
+    backup: BackupActions = BackupActions(),
+) {
     var granted by remember { mutableStateOf(hasSmsPermission()) }
     var asked by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -160,6 +165,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                 onSubscriptions = { push(Screen.Subscriptions) },
                 lock = lock,
                 suggestionActions = suggestionActions,
+                backup = backup,
                 today = today,
             )
             Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop, today = today)
@@ -214,6 +220,25 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                     )
                 }
             }
+        }
+        val backupEvent by vm.backup.collectAsStateWithLifecycle()
+        when (val event = backupEvent) {
+            null -> Unit
+            is BackupEvent.Said -> LaunchedEffect(event) {
+                // In the app's own scope: clearing the event ends this effect.
+                scope.launch { snackbar.showSnackbar(event.message, duration = SnackbarDuration.Long) }
+                vm.backupShown()
+            }
+            is BackupEvent.Ready -> RestoreDialog(
+                contents = event.contents,
+                replaces = state.categories.isNotEmpty(),
+                onDismiss = vm::backupShown,
+                onRestore = {
+                    vm.backupShown()
+                    val before = vm.restoreBackup(event.contents.setup)
+                    offerUndo("Backup restored") { vm.restoreBackup(before) }
+                },
+            )
         }
         // Above every screen, so Undo stays reachable after the suggestions it undoes are gone.
         SnackbarHost(

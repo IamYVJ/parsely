@@ -1,9 +1,12 @@
 package dev.parsely.app.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.parsely.app.data.AccountInfo
+import dev.parsely.app.data.Backup
+import dev.parsely.app.data.BackupException
 import dev.parsely.app.data.Cards
 import dev.parsely.app.data.Category
 import dev.parsely.app.data.Correction
@@ -203,6 +206,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun setBudget(categoryId: String, amount: Double?) {
         store.setBudget(categoryId, amount)
         refreshTags()
+    }
+
+    private val _backup = MutableStateFlow<BackupEvent?>(null)
+
+    /** What came of the last backup or restore, until it has been shown. */
+    val backup: StateFlow<BackupEvent?> = _backup.asStateFlow()
+
+    fun backupShown() { _backup.value = null }
+
+    /** Writes a backup to the file the user picked. */
+    fun saveBackup(uri: Uri) {
+        viewModelScope.launch {
+            _backup.value = try {
+                val text = Backup.write(store.setupSnapshot())
+                withContext(Dispatchers.IO) { Backup.save(getApplication(), uri, text) }
+                BackupEvent.Said("Backup saved")
+            } catch (e: Exception) {
+                BackupEvent.Said("The backup couldn't be saved there. Try another folder.")
+            }
+        }
+    }
+
+    /** Reads and checks the file the user picked; restoring it waits for [restoreBackup]. */
+    fun openBackup(uri: Uri) {
+        viewModelScope.launch {
+            _backup.value = try {
+                BackupEvent.Ready(withContext(Dispatchers.IO) { Backup.read(Backup.load(getApplication(), uri)) })
+            } catch (e: BackupException) {
+                BackupEvent.Said(e.message!!)
+            } catch (e: Exception) {
+                BackupEvent.Said("That file couldn't be opened.")
+            }
+        }
+    }
+
+    /** Replaces what is set up with [setup]; returns what it was, to put back the same way. */
+    fun restoreBackup(setup: Map<String, String?>): Map<String, String?> {
+        val before = store.setupSnapshot()
+        store.restoreSetup(setup)
+        refreshTags()
+        viewModelScope.launch { rebuild() }
+        return before
     }
 
     /** Corrects how [e] was read, or with null goes back to it; returns what [undoCorrect] needs. */

@@ -70,6 +70,7 @@ fun HomeScreen(
     onSubscriptions: () -> Unit,
     lock: LockControl = LockControl(),
     suggestionActions: SuggestionActions = SuggestionActions(),
+    backup: BackupActions = BackupActions(),
     /** Passed in so that the totals move on when the day changes with the app open. */
     today: LocalDate = LocalDate.now(),
 ) {
@@ -100,6 +101,10 @@ fun HomeScreen(
                                 trailingIcon = { Checkbox(checked = lock.enabled, onCheckedChange = null) },
                                 onClick = { menu = false; lock.onToggle() },
                             )
+                            if (state.categories.isNotEmpty()) {
+                                DropdownMenuItem(text = { Text("Save a backup") }, onClick = { menu = false; backup.save() })
+                            }
+                            DropdownMenuItem(text = { Text("Restore a backup") }, onClick = { menu = false; backup.restore() })
                         }
                     }
                 },

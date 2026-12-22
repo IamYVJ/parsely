@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -14,17 +15,29 @@ import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import dev.parsely.app.ui.AppViewModel
+import dev.parsely.app.ui.BackupActions
 import dev.parsely.app.ui.LockControl
 import dev.parsely.app.ui.LockPurpose
 import dev.parsely.app.ui.LockScreen
 import dev.parsely.app.ui.LockViewModel
 import dev.parsely.app.ui.ParselyApp
 import dev.parsely.app.ui.ParselyTheme
+import java.time.LocalDate
 
 // A FragmentActivity, which the fingerprint and screen lock prompt needs.
 class MainActivity : FragmentActivity() {
     private val lockVm: LockViewModel by viewModels()
+    private val appVm: AppViewModel by viewModels()
     private lateinit var prompt: BiometricPrompt
+
+    // Here, not in a screen: with the app lock on, the screens can be gone when the file picker comes back.
+    private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) appVm.saveBackup(uri)
+    }
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) appVm.openBackup(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +62,12 @@ class MainActivity : FragmentActivity() {
                     )
                 } else {
                     ParselyApp(
+                        vm = appVm,
+                        backup = BackupActions(
+                            save = { saveBackup.launch("parsely-backup-${LocalDate.now()}.json") },
+                            // Any type: file apps don't agree on what a .json file is.
+                            restore = { openBackup.launch(arrayOf("*/*")) },
+                        ),
                         hasSmsPermission = {
                             ContextCompat.checkSelfPermission(this, Manifest.permission.READ_SMS) ==
                                 PackageManager.PERMISSION_GRANTED

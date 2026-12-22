@@ -6,7 +6,8 @@ transactions: credit or debit, amount, merchant or place, account, and time, wit
 
 Everything stays on the phone. The only permission the app asks you for is `READ_SMS`, and it has no internet
 permission. It also lists `USE_BIOMETRIC` and `USE_FINGERPRINT`, which Android grants without asking, for the
-optional app lock. The only way data leaves is a CSV export that you share yourself.
+optional app lock. Data leaves the app only in a file you make yourself: a CSV export that you share, or a backup
+that you save where you choose.
 
 ## Install
 
@@ -90,6 +91,11 @@ Website: https://iamyvj.github.io/parsely/
   time, type, amount, currency, merchant, card, sender, category, label and a note for transfers and refunds.
   Cells that a spreadsheet would run as a formula are written as text. The file is kept in the app's cache, and
   each export replaces the last.
+- **Backup**: *Save a backup* in Home's menu writes your categories, tags, card names, budgets, labels and corrections
+  to a file, in the folder you pick. *Restore a backup* reads one back, on this phone or a new one: it shows what the
+  file holds, replaces what is set up now, and can be undone. A damaged file changes nothing. The file has no messages
+  or transactions in it, but it does name your senders, the last digits of your cards and the merchants you labelled, and
+  it isn't encrypted, so keep it somewhere private. The app lock setting is not part of it.
 - **App lock**: *Lock with fingerprint or PIN* in Home's menu makes the app ask for your fingerprint, face or
   screen lock when it opens, and again after it has been in the background for 30 seconds. It is off by default,
   and turning it on or off asks for the same sign-in first. While it is on, the app's screens are hidden from the
@@ -109,7 +115,7 @@ Requires JDK 17 and the Android SDK (API 35).
 ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 ```
 
-The parser (`parse/`), tagging and card rules (`data/`, apart from `TagStore` and `SmsRepository`) and
+The parser (`parse/`), tagging and card rules (`data/`, apart from `TagStore`, `SmsRepository` and `Backup`) and
 screen state (`model/`) are plain Kotlin. Their tests also run without the Android SDK:
 
 ```

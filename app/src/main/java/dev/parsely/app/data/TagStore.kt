@@ -61,6 +61,11 @@ class TagStore(context: Context) {
     fun taggingSnapshot(): Map<String, String?> =
         listOf(KEY_CATEGORIES, KEY_TAGS, KEY_KNOWN).associateWith { prefs.getString(it, null) }
 
+    /** Everything the user set up, as saved now, for a backup or to put back with [restoreSetup]. */
+    fun setupSnapshot(): Map<String, String?> = SETUP.associateWith { prefs.getString(it, null) }
+
+    fun restoreSetup(snapshot: Map<String, String?>) = restoreTagging(snapshot.filterKeys { it in SETUP })
+
     fun restoreTagging(snapshot: Map<String, String?>) {
         val e = prefs.edit()
         snapshot.forEach { (k, v) -> if (v == null) e.remove(k) else e.putString(k, v) }
@@ -201,7 +206,7 @@ class TagStore(context: Context) {
         prefs.edit().putString(KEY_TAGS, JSONObject(map).toString()).apply()
     }
 
-    private companion object {
+    internal companion object {
         const val KEY_CATEGORIES = "categories"
         const val KEY_TAGS = "tags"
         const val KEY_NAMES = "card_names"
@@ -214,5 +219,11 @@ class TagStore(context: Context) {
         const val KEY_LABELS = "labels"
         const val KEY_MERCHANT_LABELS = "merchant_labels"
         const val KEY_CORRECTIONS = "corrections"
+
+        /** What a backup holds: all but the app lock, which belongs to the phone. */
+        val SETUP = listOf(
+            KEY_CATEGORIES, KEY_TAGS, KEY_NAMES, KEY_ALIASES, KEY_KNOWN, KEY_COMBINED, KEY_BUDGETS,
+            KEY_DISMISSED, KEY_LABELS, KEY_MERCHANT_LABELS, KEY_CORRECTIONS,
+        )
     }
 }
