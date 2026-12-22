@@ -1,5 +1,6 @@
 package dev.parsely.app.model
 
+import dev.parsely.app.data.Category
 import dev.parsely.app.data.Sms
 import dev.parsely.app.parse.SenderKey
 import dev.parsely.app.parse.TransactionParser
@@ -97,5 +98,70 @@ class LinksTest {
         // Another bank's card with the same last digits is another card.
         val other = e("AD-HDFCBK-S", 90, "Refund of Rs 799.00 from FLIPKART has been credited to your card ending 1234.")
         assertEquals(mapOf("INR" to 799.0), linkEntries(listOf(spent, other)).totals().received)
+    }
+
+    private fun state(list: List<Entry>, tags: Map<String, String>) =
+        UiState(entries = linkEntries(list), tags = tags, categories = listOf(Category("c", "ICICI"), Category("w", "Wallet")))
+
+    private val alert = "ICICI Bank Acct XX123 debited for Rs 300.00 on 05-Dec-26; PRIYA S credited. UPI:434512349876."
+
+    @Test fun twoMessagesAboutOnePaymentCountOnce() {
+        val s = state(
+            listOf(
+                e("AD-ICICIB-S", 1, alert),
+                e("AD-ICICIT-S", 0, "Rs 300.00 debited from ICICI Bank Acct XX123 on 05-Dec-26 to PRIYA S. UPI Ref 434512349876."),
+            ),
+            mapOf("ICICIB" to "c", "ICICIT" to "c"),
+        )
+        val list = s.entriesFor("c")
+        assertEquals(mapOf("INR" to 300.0), list.totals().spent)
+        assertEquals(1, list.totals().count)
+        assertEquals(2, list.size) // the other is still there, as a message
+        assertEquals(300.0, list.topMerchants().single().amount, 0.001)
+        assertEquals(300.0, s.spendingByLabel(s.categorised()).single().amount, 0.001)
+        assertEquals(1, s.search("priya").size)
+        assertEquals(2, s.toCsv(list).trim().lines().size) // the header and one payment
+    }
+
+    @Test fun aRepeatStillCountsWhereItsTwinIsNotShown() {
+        val list = listOf(
+            e("AD-ICICIB-S", 1, alert),
+            e("AD-IPAYTM-S", 0, "Paid Rs.300 to PRIYA S via UPI. UPI Ref 434512349876"),
+        )
+        val both = state(list, mapOf("ICICIB" to "c", "IPAYTM" to "w"))
+        for (id in listOf("c", "w")) assertEquals(mapOf("INR" to 300.0), both.entriesFor(id).totals().spent)
+        assertEquals(mapOf("INR" to 300.0), both.entriesFor(setOf("c", "w")).totals().spent)
+        val walletOnly = state(list, mapOf("IPAYTM" to "w"))
+        assertEquals(mapOf("INR" to 300.0), walletOnly.categorised().totals().spent)
+    }
+
+    @Test fun differentPaymentsAreNotRepeats() {
+        val s = state(
+            listOf(
+                e("AD-ICICIB-S", 0, alert),
+                e("AD-ICICIB-S", 1, alert.replace("434512349876", "434512349877")), // the same again
+                e("AD-ICICIB-S", 2, "ICICI Bank Acct XX123 debited for Rs 300.00 on 05-Dec-26; PRIYA S credited."), // no number
+                e("AD-ICICIB-S", 3, "Rs 300.00 credited to ICICI Bank Acct XX123 on 05-Dec-26 from PRIYA S. UPI Ref 434512349876."), // came back
+            ),
+            mapOf("ICICIB" to "c"),
+        )
+        val t = s.entriesFor("c").totals()
+        assertEquals(mapOf("INR" to 900.0), t.spent)
+        assertEquals(mapOf("INR" to 300.0), t.received)
+    }
+
+    @Test fun aTransferReportedTwiceIsStillATransfer() {
+        val s = state(
+            listOf(
+                e("AD-ICICIB-S", 0, "ICICI Bank Acct XX123 debited for Rs 300.00 on 05-Dec-26; ASHA V credited. UPI:434512349876."),
+                e("AD-ICICIT-S", 0, "Rs 300.00 debited from ICICI Bank Acct XX123 on 05-Dec-26 via UPI. UPI Ref 434512349876."),
+                e("AD-KOTAKB-S", 1, "Received Rs.300.00 in your Kotak Bank AC X5678 from asha@okicici on 05-12-26.UPI Ref:434512349876."),
+            ),
+            mapOf("ICICIT" to "c", "KOTAKB" to "c"), // the fuller of the two debits isn't tagged
+        )
+        val t = s.entriesFor("c").totals()
+        assertEquals(mapOf("INR" to 300.0), t.moved)
+        assertEquals(emptyMap<String, Double>(), t.spent)
+        assertEquals(emptyMap<String, Double>(), t.received)
     }
 }

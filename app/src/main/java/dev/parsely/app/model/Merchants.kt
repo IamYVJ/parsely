@@ -93,7 +93,7 @@ internal class Spending(val entries: List<Entry>, val currency: String?)
  * accounts that are both in the list, as [totals] does.
  */
 internal fun List<Entry>.spending(keep: (Entry) -> Boolean = { true }): Spending {
-    val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
+    val ids = transferIds()
     val list = filter { e ->
         val t = e.txn
         t != null && (t.type == TxnType.DEBIT || e.isMatchedRefund) &&

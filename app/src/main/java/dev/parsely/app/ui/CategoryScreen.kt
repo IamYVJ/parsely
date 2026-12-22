@@ -483,7 +483,8 @@ internal fun EntryRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        listOfNotNull(time, entry.senderKey, extra).joinToString(" · "),
+                        listOfNotNull(time, entry.senderKey, if (entry.sameAs != null) "Payment counted from another message" else null, extra)
+                            .joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

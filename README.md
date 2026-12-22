@@ -92,7 +92,8 @@ Website: https://iamyvj.github.io/parsely/
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
   card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
   `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.
-- OTPs, offers, bill reminders and declined transactions are left out of the transaction list.
+- OTPs, offers, bill reminders and declined transactions are left out of the transaction list. So is a second
+  message about a payment that is already there (the same UPI or NEFT number and amount); *All messages* shows it.
 
 ## Build
 

@@ -66,7 +66,7 @@ fun LabelsScreen(
     var renaming by remember { mutableStateOf<Label?>(null) }
     var deleting by remember { mutableStateOf<Label?>(null) }
 
-    val inCategories = remember(state.entries, state.tags) { state.entries.filter { state.categoryOf(it) != null } }
+    val inCategories = remember(state.entries, state.tags) { state.categorised() }
     val inPeriod = remember(inCategories, period) { inCategories.inPeriod(period) }
     val byLabel = remember(inPeriod, state.labels, state.merchantLabels) { state.spendingByLabel(inPeriod) }
     val total = byLabel.sumOf { it.amount }

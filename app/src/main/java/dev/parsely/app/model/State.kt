@@ -32,6 +32,8 @@ data class Entry(
     val refundOf: RefundLink? = null,
     /** For a purchase, how much of it has been refunded. */
     val refunded: Double = 0.0,
+    /** For messages about one payment, the message that stands for them all, itself included; see [linkEntries]. */
+    val sameAs: Long? = null,
 )
 
 /** The purchase a refund was matched to. */
@@ -110,7 +112,10 @@ data class UiState(
 
     /** Entries in any of [categoryIds]. Each entry is in one category, so none is counted twice. */
     fun entriesFor(categoryIds: Set<String>): List<Entry> =
-        entries.filter { categoryOf(it) in categoryIds }
+        entries.filter { categoryOf(it) in categoryIds }.withoutRepeats()
+
+    /** Entries in any category. */
+    fun categorised(): List<Entry> = entries.filter { categoryOf(it) != null }.withoutRepeats()
 
     fun sendersFor(categoryId: String): List<SenderInfo> = sendersFor(setOf(categoryId))
 
@@ -123,6 +128,27 @@ data class UiState(
         whole + Tags.accountTags(tags, s.key).filterValues { it in categoryIds }.keys.sorted()
             .map { "${s.key} ${cardName(s.key, it)}" }
     }
+}
+
+/**
+ * This list with each payment counted once: when several messages here are about one payment
+ * ([Entry.sameAs]), all but one lose their transaction and read as plain messages. A message whose
+ * twin is in a category not shown here still counts.
+ */
+fun List<Entry>.withoutRepeats(): List<Entry> {
+    if (none { it.sameAs != null }) return this
+    val counts = HashMap<Long, Long>()
+    for (e in this) {
+        val payment = e.sameAs ?: continue
+        if (e.sms.id == payment || payment !in counts) counts[payment] = e.sms.id
+    }
+    return map { if (it.sameAs != null && counts[it.sameAs] != it.sms.id) it.copy(txn = null) else it }
+}
+
+/** The ids a transfer's other side can have in this list, or none when it has no transfers. */
+internal fun List<Entry>.transferIds(): Set<Long> {
+    if (none { it.transferWith != null }) return emptySet()
+    return flatMapTo(HashSet()) { listOfNotNull(it.sms.id, it.sameAs) }
 }
 
 data class Totals(
@@ -146,7 +172,7 @@ fun List<Entry>.totals(): Totals {
     val received = HashMap<String, Double>()
     val moved = HashMap<String, Double>()
     val refunded = HashMap<String, Double>()
-    val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
+    val ids = transferIds()
     var count = 0
     for (e in this) {
         val t = e.txn ?: continue

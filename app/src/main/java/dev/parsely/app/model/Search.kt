@@ -49,7 +49,7 @@ fun UiState.search(query: String): List<Entry> {
     val q = SearchQuery(query)
     if (q.isEmpty) return emptyList()
     val names = categories.associate { it.id to it.name }
-    return entries.filter { e ->
+    return categorised().filter { e ->
         val t = e.txn ?: return@filter false
         val category = categoryOf(e) ?: return@filter false
         q.matches(

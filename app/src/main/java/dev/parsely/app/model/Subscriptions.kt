@@ -45,7 +45,7 @@ data class Subscription(
  * first, by amount; then ones that may have stopped, kept for [Subscription.KEEP_STOPPED_DAYS].
  */
 fun List<Entry>.subscriptions(today: LocalDate): List<Subscription> {
-    val ids = if (any { it.transferWith != null }) mapTo(HashSet<Long>()) { it.sms.id } else emptySet()
+    val ids = transferIds()
     val debits = filter { e ->
         val t = e.txn
         t != null && t.type == TxnType.DEBIT && !t.counterparty.isNullOrBlank() &&
@@ -105,4 +105,4 @@ private fun runEndingAt(charges: List<Entry>, end: Int): List<Entry> {
 
 /** Subscriptions paid from the user's categories; see [subscriptions]. */
 fun UiState.subscriptions(today: LocalDate): List<Subscription> =
-    entries.filter { categoryOf(it) != null }.subscriptions(today)
+    categorised().subscriptions(today)

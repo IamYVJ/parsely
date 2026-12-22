@@ -77,7 +77,7 @@ fun UiState.cardBills(today: LocalDate): List<CardBill> {
             // A refund gives back spending; it is not a payment towards the bill.
             t.type == TxnType.CREDIT && !t.refund && t.currency == bill.currency && e.sms.date >= since &&
                 e.bank == bank && (e.account == account || (onlyCard && e.account == null))
-        }.sumOf { it.txn!!.amount }
+        }.withoutRepeats().sumOf { it.txn?.amount ?: 0.0 }
         CardBill(latest.cardKey(), bill.copy(dueDate = dueDate, minimumDue = minimum), since, paid)
     }
 
