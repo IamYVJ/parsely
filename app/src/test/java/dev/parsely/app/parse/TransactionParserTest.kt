@@ -290,6 +290,30 @@ class TransactionParserTest {
         assertNull(p("Rs 649 will be debited on 05-01-27 from card XX1234. Last month Rs 649 was debited from your card."))
     }
 
+    @Test fun sbiUpiNamesNoCurrency() {
+        val t = p("Dear UPI user A/C X1234 debited by 250.0 on date 05Dec26 trf to RAMESH KUMAR Refno 434512345678. If not u? call 1800111109. -SBI")!!
+        assertEquals(TxnType.DEBIT, t.type)
+        assertEquals(250.0, t.amount, 0.001)
+        assertEquals("INR", t.currency)
+        assertEquals("RAMESH KUMAR", t.counterparty)
+        assertEquals("XX1234", t.account)
+        assertEquals(TxnType.CREDIT, p("Dear UPI user A/C X1234 credited by 1,250.50 on date 05Dec26 by RAMESH KUMAR Refno 434512345678 -SBI")!!.type)
+    }
+
+    @Test fun aNumberThatIsNotMoneyIsNotAnAmount() {
+        assertNull(p("Your card XX1234 has been credited with 500 reward points."))
+        assertNull(p("Your card XX1234 has been credited with 500 bonus points on 05-12-26."))
+        assertNull(p("A/c XX1234 debited for 2 transactions. Call 18002586161 for details."))
+        assertNull(p("Your request was credited by 05-12-26."))
+    }
+
+    @Test fun punctuationBetweenCurrencyAndAmount() {
+        for (a in listOf("Rs:90.00", "Rs.:90", "INR. 90", "INR: 90", "Rs. 90", "Rs.90", "₹90")) {
+            assertEquals(a, 90.0, p("A/c *1234 Debited for $a on 05-12-2026 10:00:00 by Mob Bk Avl Bal Rs:2500.00")!!.amount, 0.001)
+        }
+        assertEquals(2500.0, p("A/c *1234 Debited for Rs:90.00 on 05-12-2026 10:00:00 by Mob Bk Avl Bal Rs:2500.00")!!.balance!!, 0.001)
+    }
+
     @Test fun noAmountIgnored() {
         assertNull(p("Your card ending 1234 has been dispatched."))
     }

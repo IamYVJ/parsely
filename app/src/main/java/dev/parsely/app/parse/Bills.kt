@@ -21,7 +21,7 @@ data class Bill(
 object BillParser {
     private const val CUR = """(?:INR|Rs\.?|₹|USD|US\$|\$|EUR|€|GBP|£|AED|SGD)"""
     private const val NUM = """([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
-    private val amountRx = Regex("""(?i)($CUR)\s*$NUM""")
+    private val amountRx = Regex("""(?i)($CUR)${TransactionParser.GAP}$NUM""")
 
     private val billRx = Regex("""(?i)\b(?:statement|bill|due|payable|outstanding)\b""")
     private val cardRx = Regex("""(?i)card""")

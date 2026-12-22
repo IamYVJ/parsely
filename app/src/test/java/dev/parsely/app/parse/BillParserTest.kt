@@ -50,6 +50,12 @@ class BillParserTest {
         assertEquals(LocalDate.of(2026, 12, 20), b.dueDate)
     }
 
+    @Test fun colonBeforeTheAmount() {
+        val b = parse("Card XX1234 statement: Total due Rs:4,500.00, Min due Rs:225.00. Due date 05-01-2027")!!
+        assertEquals(4500.0, b.totalDue, 0.001)
+        assertEquals(225.0, b.minimumDue!!, 0.001)
+    }
+
     @Test fun billOfAmount() {
         val b = parse("Your card bill of INR 7,000 is due on Jan 2, 2027.")!!
         assertEquals(7000.0, b.totalDue, 0.001)

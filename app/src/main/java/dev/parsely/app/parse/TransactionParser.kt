@@ -25,10 +25,18 @@ data class Transaction(
 object TransactionParser {
 
     private const val CUR = """(?:INR|Rs\.?|₹|USD|US\$|\$|EUR|€|GBP|£|AED|SGD)"""
+    /** Between the currency and the number: "Rs 90", "Rs:90", "INR. 90". */
+    internal const val GAP = """\s*[.:]?\s*"""
     private const val NUM = """([0-9][0-9,]*(?:\.[0-9]{1,2})?)"""
 
-    private val amountRx = Regex("""(?i)($CUR)\s*$NUM""")
+    private val amountRx = Regex("""(?i)($CUR)$GAP$NUM""")
     private val amountAfterRx = Regex("""(?i)(?<![A-Za-z])$NUM\s*(INR|Rs\.?)(?![A-Za-z])""")
+
+    // SBI names no currency: "A/C X1234 debited by 250.0 on date 05Dec26 trf to RAMESH". Only before a word that
+    // carries the sentence on, so "credited with 500 reward points" isn't money.
+    private val bareAmountRx = Regex(
+        """(?i)\b(?:debited|credited)\s+(?:by|with|for)\s+$NUM(?=\s+(?:on|dated?|dt|trf|transfer|thru|through|via|ref(?:no)?|from|to|towards|at|by|and)\b|[.;]?\s*$|[.;]\s)""",
+    )
 
     private val balanceLead = Regex(
         """(?i)(?:bal(?:ance)?|avl\.?|avbl\.?|available|lmt|limit|outstanding|due)\W{0,3}(?:[A-Za-z.]+\W{0,3}){0,3}$""",
@@ -67,7 +75,7 @@ object TransactionParser {
     private val movedRx = Regex(
         """(?i)(?<!\bbe )(?<!\bauto[- ])\b(?:debited|deducted|credited|withdrawn|spent)\s+(?:from|to|with|by|for|on|at|in|via)\b|""" +
             """\b(?:has|have) been (?:successfully )?(?:debited|deducted|credited|withdrawn)\b|""" +
-            """\bpayment of $CUR\s*[0-9][0-9,.]*\s+(?:(?:has been|is|was)\s+)?(?:successfully\s+)?received\b""",
+            """\bpayment of $CUR$GAP[0-9][0-9,.]*\s+(?:(?:has been|is|was)\s+)?(?:successfully\s+)?received\b""",
     )
     // Not the dot in "Rs. 500" or "A/c no. XX1234".
     private val sentenceEnd = Regex("""(?i)(?<!\b(?:rs|inr|amt|min|no|avl|avbl|bal|dt|mr|mrs|ms|dr|ref))[.;!?]\s+""")
@@ -96,7 +104,7 @@ object TransactionParser {
 
     // "Dr"/"Cr" only count right next to an amount ("Rs 500 Dr", "Cr. INR 500"), so a
     // doctor's name ("Dr Iyer") or a running-balance "CR" isn't read as a transaction.
-    private val drCrRx = Regex("""(?i)(?:$CUR\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(dr|cr)\b|\b(dr|cr)\.?\s*$CUR\s*[0-9])""")
+    private val drCrRx = Regex("""(?i)(?:$CUR$GAP[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(dr|cr)\b|\b(dr|cr)\.?\s*$CUR$GAP[0-9])""")
 
     // A payment that clears a credit card bill is money coming in to the card.
     private val cardPaymentRx = Regex(
@@ -206,7 +214,7 @@ object TransactionParser {
         if (ignoreRx.containsMatchIn(text.replace(adviceRx, " "))) return true
         val said = text.replace(conditionRx, " ")
         // Nothing but a condition: "If your txn of Rs 500 failed, it will be refunded".
-        if (said != text && !amountRx.containsMatchIn(said) && !amountAfterRx.containsMatchIn(said)) return true
+        if (said != text && findAmounts(said).isEmpty()) return true
         if (failedRx.containsMatchIn(said) && (!failedAndReversedRx.containsMatchIn(said) || pendingRx.containsMatchIn(said))) return true
 
         val sentences = said.split(sentenceEnd)
@@ -230,6 +238,11 @@ object TransactionParser {
             if (found.any { it.start <= m.range.first && m.range.first <= it.start + 20 }) continue
             val v = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: continue
             found += Amount(v, normalizeCurrency(m.groupValues[2]), m.range.first, isBalance(text, m.range.first))
+        }
+        if (found.none { !it.isBalance }) {
+            bareAmountRx.find(text)?.let { m ->
+                m.groupValues[1].replace(",", "").toDoubleOrNull()?.let { found += Amount(it, "INR", m.range.first, false) }
+            }
         }
         return found.sortedBy { it.start }
     }
