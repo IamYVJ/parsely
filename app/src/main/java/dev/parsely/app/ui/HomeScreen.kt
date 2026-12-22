@@ -70,9 +70,12 @@ fun HomeScreen(
     onSubscriptions: () -> Unit,
     lock: LockControl = LockControl(),
     suggestionActions: SuggestionActions = SuggestionActions(),
+    /** Passed in so that the totals move on when the day changes with the app open. */
+    today: LocalDate = LocalDate.now(),
 ) {
+    val month = YearMonth.from(today)
     var menu by remember { mutableStateOf(false) }
-    val bills = remember(state.entries, state.tags, state.categories) { state.cardBills(LocalDate.now()) }
+    val bills = remember(state.entries, state.tags, state.categories, today) { state.cardBills(today) }
     val suggestions = rememberSuggestions(state)
     Scaffold(
         topBar = {
@@ -133,20 +136,20 @@ fun HomeScreen(
                     item(key = "new-cards") { NewCardsBanner(withNew.map { it.key }, onClick = onTagSenders) }
                 }
                 if (bills.isNotEmpty()) {
-                    item(key = "bills") { BillsCard(state, bills, onOpenCategory) }
+                    item(key = "bills") { BillsCard(state, bills, today, onOpenCategory) }
                 }
                 item {
                     Text(
-                        "This month · ${monthLabel(YearMonth.now())}",
+                        "This month · ${monthLabel(month)}",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (state.categories.size > 1) {
-                    item(key = "combined") { CombinedCard(state, onToggleCombined, onOpenCombined) }
+                    item(key = "combined") { CombinedCard(state, month, onToggleCombined, onOpenCombined) }
                 }
                 items(state.categories, key = { it.id }) { c ->
-                    CategoryCard(state, c, onClick = { onOpenCategory(c.id) })
+                    CategoryCard(state, c, month, onClick = { onOpenCategory(c.id) })
                 }
             }
         }
@@ -158,10 +161,9 @@ fun HomeScreen(
  * them, such as a card bill paid from savings, is left out.
  */
 @Composable
-private fun CombinedCard(state: UiState, onToggle: (String) -> Unit, onOpen: () -> Unit) {
+private fun CombinedCard(state: UiState, month: YearMonth, onToggle: (String) -> Unit, onOpen: () -> Unit) {
     val ids = state.combined.intersect(state.categories.map { it.id }.toSet())
-    val month = YearMonth.now()
-    val totals = remember(state.entries, state.tags, ids) {
+    val totals = remember(state.entries, state.tags, ids, month) {
         state.entriesFor(ids).filter { yearMonth(it.sms.date) == month }.totals()
     }
     Card(modifier = Modifier.fillMaxWidth().clickable(enabled = ids.isNotEmpty(), onClick = onOpen)) {
@@ -245,10 +247,9 @@ private fun EmptyHome(state: UiState, suggestions: List<SuggestionGroup>, action
 }
 
 @Composable
-private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit) {
+private fun CategoryCard(state: UiState, category: Category, month: YearMonth, onClick: () -> Unit) {
     val entries = remember(state.entries, state.tags, category.id) { state.entriesFor(category.id) }
-    val month = YearMonth.now()
-    val totals = remember(entries) { entries.filter { yearMonth(it.sms.date) == month }.totals() }
+    val totals = remember(entries, month) { entries.filter { yearMonth(it.sms.date) == month }.totals() }
     val senders = remember(state.senders, state.tags, category.id) { state.sendersFor(category.id).size }
     val last = entries.firstOrNull { it.txn != null }
 
@@ -292,8 +293,7 @@ private fun CategoryCard(state: UiState, category: Category, onClick: () -> Unit
 
 /** Each card's latest bill: what is left to pay and by when, or that it is paid. */
 @Composable
-private fun BillsCard(state: UiState, bills: List<CardBill>, onOpenCategory: (String) -> Unit) {
-    val today = LocalDate.now()
+private fun BillsCard(state: UiState, bills: List<CardBill>, today: LocalDate, onOpenCategory: (String) -> Unit) {
     val withSender = bills.map { it.cardKey.substringBefore('|') }.distinct().size > 1
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {

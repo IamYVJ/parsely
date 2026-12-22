@@ -1,6 +1,9 @@
 package dev.parsely.app.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -101,6 +104,40 @@ class HomeScreenTest {
         )
         rule.onNodeWithText("₹1,000 over the ₹2,000 budget").assertExists()
         rule.onNodeWithText("₹500 left of ₹500").assertExists()
+    }
+
+    @Test fun aNewMonthStartsFromZeroWithTheAppOpen() {
+        val spend = Entry(
+            sms = Sms(9, "HDFCBK", "spent", at(LocalDate.of(2026, 12, 31))),
+            senderKey = "HDFCBK",
+            account = "XX1111",
+            txn = Transaction(TxnType.DEBIT, 3000.0, "INR", "Shop", "XX1111", null),
+        )
+        val state = UiState(loading = false, entries = listOf(spend), tags = mapOf("HDFCBK" to "c"), categories = listOf(Category("c", "Cards")))
+        var day by mutableStateOf(LocalDate.of(2026, 12, 31))
+        rule.setContent {
+            MaterialTheme {
+                HomeScreen(
+                    state = state,
+                    onOpenCategory = {},
+                    onTagSenders = {},
+                    onRefresh = {},
+                    onToggleCombined = {},
+                    onOpenCombined = {},
+                    onSearch = {},
+                    onLabels = {},
+                    onSubscriptions = {},
+                    today = day,
+                )
+            }
+        }
+        rule.onNodeWithText("This month · December 2026").assertExists()
+        rule.onNodeWithText("0 senders · 1 transaction this month").assertExists()
+        // Midnight passes and no message comes in.
+        day = LocalDate.of(2027, 1, 1)
+        rule.waitForIdle()
+        rule.onNodeWithText("This month · January 2027").assertExists()
+        rule.onNodeWithText("0 senders · 0 transactions this month").assertExists()
     }
 
     @Test fun noBillsNoSection() {

@@ -18,6 +18,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -51,6 +52,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.parsely.app.model.*
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 /** The open screens, Home first. Saved, so turning the phone or a trip to another app doesn't lose the place. */
 @Composable
@@ -60,6 +64,21 @@ internal fun rememberScreens(): SnapshotStateList<Screen> = rememberSaveable(
         restore = { keys -> keys.map { Screen.parse(it) }.toMutableStateList() },
     ),
 ) { mutableStateListOf<Screen>(Screen.Home) }
+
+/** Today's date, kept right past midnight and on every return to the app. */
+@Composable
+private fun rememberToday(): LocalDate {
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { today = LocalDate.now() }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = LocalDateTime.now()
+            delay(Duration.between(now, now.toLocalDate().plusDays(1).atStartOfDay()).toMillis() + 1000)
+            today = LocalDate.now()
+        }
+    }
+    return today
+}
 
 @Composable
 fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), lock: LockControl = LockControl()) {
@@ -89,6 +108,7 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
 
         val state by vm.state.collectAsStateWithLifecycle()
         val stack = rememberScreens()
+        val today = rememberToday()
         fun push(s: Screen) = stack.add(s)
         fun pop() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
         BackHandler(enabled = stack.size > 1) { pop() }
@@ -130,8 +150,9 @@ fun ParselyApp(hasSmsPermission: () -> Boolean, vm: AppViewModel = viewModel(), 
                 onSubscriptions = { push(Screen.Subscriptions) },
                 lock = lock,
                 suggestionActions = suggestionActions,
+                today = today,
             )
-            Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop)
+            Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop, today = today)
             Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions)
             Screen.Labels -> LabelsScreen(
                 state = state,
