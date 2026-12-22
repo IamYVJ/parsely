@@ -91,6 +91,35 @@ class CardBillsTest {
         assertEquals(today.plusDays(3), b.bill.dueDate)
     }
 
+    @Test fun nextMonthsBillForTheSameTotalIsNotPaidByLastMonthsPayment() {
+        val b = state(
+            bill(today.minusDays(35), 999.0, today.minusDays(15)),
+            credit(today.minusDays(19), 999.0),
+            bill(today.minusDays(5), 999.0, today.plusDays(15)),
+        ).cardBills(today).single()
+        assertFalse(b.isPaid)
+        assertEquals(today.plusDays(15), b.bill.dueDate)
+    }
+
+    @Test fun billsForTheSameTotalWithNoDueDateAreAMonthApart() {
+        val b = state(
+            bill(today.minusDays(62), 999.0, null),
+            bill(today.minusDays(32), 999.0, null),
+            credit(today.minusDays(20), 999.0),
+            bill(today.minusDays(2), 999.0, null),
+        ).cardBills(today).single()
+        assertFalse(b.isPaid)
+    }
+
+    @Test fun aLateReminderWithTheSameDueDateIsTheSameBill() {
+        val b = state(
+            bill(today.minusDays(30), 999.0, today.minusDays(8)),
+            credit(today.minusDays(9), 999.0),
+            bill(today.minusDays(3), 999.0, today.minusDays(8)),
+        ).cardBills(today)
+        assertTrue(b.all { it.isPaid })
+    }
+
     @Test fun onlyTheLatestBillPerCard() {
         val b = state(
             bill(today.minusDays(40), 3000.0, today.minusDays(20)),

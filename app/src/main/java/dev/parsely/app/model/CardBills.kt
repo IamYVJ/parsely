@@ -26,8 +26,12 @@ data class CardBill(
     fun daysLeft(today: LocalDate): Long? = bill.dueDate?.let { ChronoUnit.DAYS.between(today, it) }
 }
 
-/** Reminders for the same bill: same total and close together. */
+/**
+ * How far apart two messages about the same bill can be: from the statement to the last reminder when both
+ * give the due date, and less than a month when one doesn't, since next month's bill can be for the same total.
+ */
 private const val SAME_BILL_DAYS = 40L
+private const val SAME_BILL_DAYS_NO_DATE = 25L
 private const val DAY_MS = 24L * 60 * 60 * 1000
 
 /** How long to keep showing an unpaid bill that may have been paid some other way. */
@@ -57,7 +61,10 @@ fun UiState.cardBills(today: LocalDate): List<CardBill> {
         var minimum = bill.minimumDue
         for (older in list.drop(1)) {
             val b = older.bill!!
-            if (abs(b.totalDue - bill.totalDue) > 1.0 || since - older.sms.date > SAME_BILL_DAYS * DAY_MS) break
+            // Another due date is another bill, even for the same total.
+            val sameDate = if (dueDate != null && b.dueDate != null) b.dueDate == dueDate else null
+            val days = if (sameDate == true) SAME_BILL_DAYS else SAME_BILL_DAYS_NO_DATE
+            if (abs(b.totalDue - bill.totalDue) > 1.0 || sameDate == false || latest.sms.date - older.sms.date > days * DAY_MS) break
             since = older.sms.date
             dueDate = dueDate ?: b.dueDate
             minimum = minimum ?: b.minimumDue
