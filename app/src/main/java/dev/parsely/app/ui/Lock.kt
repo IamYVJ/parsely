@@ -27,7 +27,7 @@ import androidx.lifecycle.AndroidViewModel
 import dev.parsely.app.data.TagStore
 import dev.parsely.app.model.AppLock
 
-/** What Home's menu needs to show and change the app lock. */
+/** What Settings needs to show and change the app lock. */
 data class LockControl(
     val enabled: Boolean = false,
     /** Whether the phone has a fingerprint or screen lock to unlock with. */

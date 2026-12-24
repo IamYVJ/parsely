@@ -3,7 +3,6 @@ package dev.parsely.app.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -34,29 +33,24 @@ class LockTest {
         assertEquals(2, asks)
     }
 
-    private fun home(lock: LockControl) {
+    private fun settings(lock: LockControl) {
         rule.setContent {
             MaterialTheme {
-                HomeScreen(
-                    state = UiState(loading = false),
-                    onOpenCategory = {}, onTagSenders = {}, onRefresh = {}, onToggleCombined = {}, onOpenCombined = {},
-                    onSearch = {}, onLabels = {}, onSubscriptions = {}, lock = lock,
-                )
+                SettingsScreen(state = UiState(loading = false), onBack = {}, onLabels = {}, onSubscriptions = {}, lock = lock)
             }
         }
     }
 
-    @Test fun homeMenuTurnsTheLockOnOrOff() {
+    @Test fun settingsTurnTheLockOnOrOff() {
         var toggles = 0
-        home(LockControl(enabled = false, available = true, onToggle = { toggles++ }))
-        rule.onNodeWithContentDescription("More").performClick()
+        settings(LockControl(enabled = false, available = true, onToggle = { toggles++ }))
         rule.onNodeWithText("Lock with fingerprint or PIN").performClick()
         assertEquals(1, toggles)
     }
 
     @Test fun withoutAScreenLockTheItemIsOff() {
-        home(LockControl(enabled = false, available = false))
-        rule.onNodeWithContentDescription("More").performClick()
-        rule.onNodeWithText("App lock needs a screen lock").assertIsNotEnabled()
+        settings(LockControl(enabled = false, available = false))
+        rule.onNodeWithText("Lock with fingerprint or PIN").assertIsNotEnabled()
+        rule.onNodeWithText("Set up a screen lock on your phone first").assertExists()
     }
 }

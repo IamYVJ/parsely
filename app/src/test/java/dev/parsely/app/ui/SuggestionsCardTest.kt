@@ -49,7 +49,7 @@ class SuggestionsCardTest {
                 HomeScreen(
                     state = s,
                     onOpenCategory = {}, onTagSenders = {}, onRefresh = {}, onToggleCombined = {}, onOpenCombined = {},
-                    onSearch = {}, onLabels = {}, onSubscriptions = {}, suggestionActions = actions,
+                    onSearch = {}, onSettings = {}, onFaqs = {}, onSupport = {}, suggestionActions = actions,
                 )
             }
         }

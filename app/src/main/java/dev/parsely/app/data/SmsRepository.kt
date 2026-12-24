@@ -7,8 +7,8 @@ import kotlinx.coroutines.withContext
 
 class SmsRepository(private val context: Context) {
 
-    /** Every message in the inbox, newest first. */
-    suspend fun inbox(): List<Sms> = withContext(Dispatchers.IO) {
+    /** Every message in the inbox, newest first. [onProgress] gets how much of it has been read, from 0 to 1. */
+    suspend fun inbox(onProgress: (Float) -> Unit = {}): List<Sms> = withContext(Dispatchers.IO) {
         val out = ArrayList<Sms>()
         val cursor = context.contentResolver.query(
             Telephony.Sms.Inbox.CONTENT_URI,
@@ -23,7 +23,9 @@ class SmsRepository(private val context: Context) {
             val bodyCol = c.getColumnIndexOrThrow(Telephony.Sms.BODY)
             val dateCol = c.getColumnIndexOrThrow(Telephony.Sms.DATE)
             val sentCol = c.getColumnIndex(Telephony.Sms.DATE_SENT)
+            val total = c.count
             while (c.moveToNext()) {
+                onProgress((c.position + 1f) / total)
                 val address = c.getString(addrCol) ?: continue
                 val received = c.getLong(dateCol)
                 val sent = if (sentCol >= 0) c.getLong(sentCol) else 0L

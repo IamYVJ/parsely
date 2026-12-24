@@ -11,6 +11,9 @@ sealed interface Screen {
     data object Search : Screen { override val key get() = "search" }
     data object Labels : Screen { override val key get() = "labels" }
     data object Subscriptions : Screen { override val key get() = "subscriptions" }
+    data object Settings : Screen { override val key get() = "settings" }
+    data object Faqs : Screen { override val key get() = "faqs" }
+    data object Support : Screen { override val key get() = "support" }
     data class CategoryDetail(val id: String) : Screen { override val key get() = "$CATEGORY$id" }
 
     companion object {
@@ -19,6 +22,6 @@ sealed interface Screen {
         /** The screen [key] names; Home when it names none. */
         fun parse(key: String): Screen =
             if (key.startsWith(CATEGORY)) CategoryDetail(key.removePrefix(CATEGORY))
-            else listOf(Senders, Combined, Search, Labels, Subscriptions).firstOrNull { it.key == key } ?: Home
+            else listOf(Senders, Combined, Search, Labels, Subscriptions, Settings, Faqs, Support).firstOrNull { it.key == key } ?: Home
     }
 }

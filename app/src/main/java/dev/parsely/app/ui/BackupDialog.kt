@@ -6,7 +6,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import dev.parsely.app.data.Backup
 
-/** What Home's menu needs to save and restore backups; each opens Android's file picker. */
+/** What Settings needs to save and restore backups; each opens Android's file picker. */
 class BackupActions(val save: () -> Unit = {}, val restore: () -> Unit = {})
 
 sealed interface BackupEvent {
