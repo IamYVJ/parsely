@@ -72,7 +72,7 @@ Website: https://iamyvj.github.io/parsely/
   most first. Spellings of one merchant count together (`SWIGGY`, `Swiggy Ltd`, `PAYU*SWIGGY`, `swiggy@icici`,
   and names spaced differently). Tap a merchant to see only its transactions.
 - **Labels**: give a merchant a label such as *Food* or *Travel* by tapping a transaction and choosing *Label*.
-  The label applies to that merchant on every card and bank. *Spending by label* in Home's menu totals your
+  The label applies to that merchant on every card and bank. *Spending by label* in Settings totals your
   spending per label for the period picked, with unlabelled merchants last so you can label them from there.
   Transfers between your own accounts are left out.
 - **Refunds**: a refund or reversal is matched to the purchase it gives money back for: an earlier debit on the
@@ -82,7 +82,7 @@ Website: https://iamyvj.github.io/parsely/
   more than was spent, Spent is ₹0 and a line under it says how much more. A refund with no
   purchase found (such as a tax refund) stays under Received. Notices that a refund "will be credited" are not
   counted as refunds, and a refund is never taken for a card bill payment or a transfer.
-- **Subscriptions**: *Subscriptions* in Home's menu lists payments charged about every month, three months or
+- **Subscriptions**: *Subscriptions* in Settings lists payments charged about every month, three months or
   year at one merchant (25 to 35, 80 to 100 or 350 to 380 days apart, within 10% of the last amount), with when the
   next charge is expected and a total for each. It takes three charges in a row to find one, or two for a yearly plan.
   Frequent orders from one shop don't count. A plan with no charge for more than 10 days past its expected date (20 if
@@ -96,17 +96,19 @@ Website: https://iamyvj.github.io/parsely/
   payment on the 31st stays in its month.
 - **Deleted messages**: a transaction in your categories stays after its SMS is deleted, and says *Message deleted*. To
   do this the app keeps its own copy of those messages, in storage only it can read, from the next time you open it.
-  Turn off *Keep transactions of deleted messages* in Home's menu to stop, which also removes the copies. Uninstalling
+  Turn off *Keep transactions of deleted messages* in Settings to stop, which also removes the copies. Uninstalling
   the app removes them too, and a backup doesn't include them.
-- **Backup**: *Save a backup* in Home's menu writes your categories, tags, card names, budgets, labels and corrections
+- **Backup**: *Save a backup* in Settings writes your categories, tags, card names, budgets, labels and corrections
   to a file, in the folder you pick. *Restore a backup* reads one back, on this phone or a new one: it shows what the
   file holds, replaces what is set up now, and can be undone. A damaged file changes nothing. The file has no messages
   or transactions in it, but it does name your senders, the last digits of your cards and the merchants you labelled, and
   it isn't encrypted, so keep it somewhere private. The app lock setting is not part of it.
-- **App lock**: *Lock with fingerprint or PIN* in Home's menu makes the app ask for your fingerprint, face or
+- **App lock**: *Lock with fingerprint or PIN* in Settings makes the app ask for your fingerprint, face or
   screen lock when it opens, and again after it has been in the background for 30 seconds. It is off by default,
   and turning it on or off asks for the same sign-in first. While it is on, the app's screens are hidden from the
   recent apps view and screenshots. If the phone's screen lock is removed, the app lock turns itself off.
+- **Home's menu** (the three dots) has *Settings*, *FAQs* and *Support*. Support links to this project's GitHub issues
+  and the developer's LinkedIn; links open outside the app, as the app itself has no internet access.
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
   card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;
   `1299.50` finds that exact amount). Every word must match, so `swiggy 450` finds only Swiggy orders of ₹450.

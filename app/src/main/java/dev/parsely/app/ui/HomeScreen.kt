@@ -1,5 +1,6 @@
 package dev.parsely.app.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,22 +25,19 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Sell
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,23 +66,19 @@ fun HomeScreen(
     onToggleCombined: (categoryId: String) -> Unit,
     onOpenCombined: () -> Unit,
     onSearch: () -> Unit,
-    onLabels: () -> Unit,
-    onSubscriptions: () -> Unit,
-    lock: LockControl = LockControl(),
+    onSettings: () -> Unit,
+    onFaqs: () -> Unit,
+    onSupport: () -> Unit,
     suggestionActions: SuggestionActions = SuggestionActions(),
-    backup: BackupActions = BackupActions(),
-    onKeepHistory: (Boolean) -> Unit = {},
+    /** How much of the first load is done, from 0 to 1. */
+    progress: () -> Float = { 0f },
     /** Passed in so that the totals move on when the day changes with the app open. */
     today: LocalDate = LocalDate.now(),
 ) {
     val month = YearMonth.from(today)
     var menu by remember { mutableStateOf(false) }
-    var forgetting by remember { mutableStateOf(false) }
     val bills = remember(state.entries, state.tags, state.categories, today) { state.cardBills(today) }
     val suggestions = rememberSuggestions(state)
-    if (forgetting) {
-        ForgetDialog(state.deletedCount, onDismiss = { forgetting = false }, onForget = { forgetting = false; onKeepHistory(false) })
-    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -98,29 +92,9 @@ fun HomeScreen(
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            if (state.categories.isNotEmpty()) {
-                                DropdownMenuItem(text = { Text("Spending by label") }, onClick = { menu = false; onLabels() })
-                                DropdownMenuItem(text = { Text("Subscriptions") }, onClick = { menu = false; onSubscriptions() })
-                            }
-                            DropdownMenuItem(
-                                text = { Text(if (lock.available || lock.enabled) "Lock with fingerprint or PIN" else "App lock needs a screen lock") },
-                                enabled = lock.available || lock.enabled,
-                                trailingIcon = { Checkbox(checked = lock.enabled, onCheckedChange = null) },
-                                onClick = { menu = false; lock.onToggle() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Keep transactions of deleted messages") },
-                                trailingIcon = { Checkbox(checked = state.keepHistory, onCheckedChange = null) },
-                                onClick = {
-                                    menu = false
-                                    // Turning it off removes transactions that can't be read again, so it asks.
-                                    if (state.keepHistory && state.deletedCount > 0) forgetting = true else onKeepHistory(!state.keepHistory)
-                                },
-                            )
-                            if (state.categories.isNotEmpty()) {
-                                DropdownMenuItem(text = { Text("Save a backup") }, onClick = { menu = false; backup.save() })
-                            }
-                            DropdownMenuItem(text = { Text("Restore a backup") }, onClick = { menu = false; backup.restore() })
+                            DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; onSettings() })
+                            DropdownMenuItem(text = { Text("FAQs") }, onClick = { menu = false; onFaqs() })
+                            DropdownMenuItem(text = { Text("Support") }, onClick = { menu = false; onSupport() })
                         }
                     }
                 },
@@ -135,9 +109,7 @@ fun HomeScreen(
         },
     ) { padding ->
         when {
-            state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            state.loading -> LoadingBar(progress, Modifier.padding(padding))
             state.categories.isEmpty() -> EmptyHome(state, suggestions, suggestionActions, Modifier.padding(padding))
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -177,15 +149,23 @@ fun HomeScreen(
     }
 }
 
+/** Shown while the messages are first read: how far along that is. */
 @Composable
-private fun ForgetDialog(count: Int, onDismiss: () -> Unit, onForget: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Remove $count transaction${if (count == 1) "" else "s"}?") },
-        text = { Text("Their messages were deleted from the phone, so they can't be read again.") },
-        confirmButton = { TextButton(onClick = onForget) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+private fun LoadingBar(progress: () -> Float, modifier: Modifier) {
+    // Glides between steps, so the bar doesn't jump.
+    val shown by animateFloatAsState(progress().coerceIn(0f, 1f), label = "loading")
+    Column(
+        modifier.fillMaxSize().padding(horizontal = 48.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            "Reading your messages…",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth(), drawStopIndicator = {})
+    }
 }
 
 /**

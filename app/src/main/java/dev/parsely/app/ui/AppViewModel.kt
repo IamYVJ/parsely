@@ -64,6 +64,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
+    private val _progress = MutableStateFlow(0f)
+
+    /** How much of the first load is done, from 0 to 1. Apart from [state], so a step redraws only the bar. */
+    val progress: StateFlow<Float> = _progress.asStateFlow()
+
+    /** Two loads can overlap at the start, so the bar only ever moves forward, and in whole percents. */
+    private fun report(done: Float) {
+        if (_state.value.loading) _progress.update { if (done - it >= 0.01f) done else it }
+    }
+
     // Parsing is the slow part, so each message is parsed once.
     private val parsed = HashMap<Long, Transaction?>()
     private val bills = HashMap<Long, Bill?>()
@@ -71,7 +81,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun load() {
         viewModelScope.launch {
-            val read = sms.inbox()
+            val read = sms.inbox { report(it * READ_SHARE) }
             inbox = withContext(Dispatchers.IO) { if (store.keepHistory()) withSaved(read, savedMessages()) else read }
             rebuild()
         }
@@ -132,7 +142,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     ): Pair<List<Entry>, List<SenderInfo>> {
         // Raw card per message, before merges.
         val raw = HashMap<Long, String?>()
-        val entries = inbox.map { m ->
+        val entries = inbox.mapIndexed { i, m ->
+            report(READ_SHARE + (LINK_START - READ_SHARE) * (i + 1) / inbox.size)
             val key = SenderKey.of(m.address)
             val txn = synchronized(parsed) {
                 if (parsed.containsKey(m.id)) parsed[m.id]
@@ -346,5 +357,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val now = store.combined()
         store.setCombined(if (categoryId in now) now - categoryId else now + categoryId)
         refreshTags()
+    }
+
+    private companion object {
+        /** Where on the loading bar reading the inbox ends and parsing starts. */
+        const val READ_SHARE = 0.3f
+
+        /** Where parsing ends; matching transfers and refunds is the rest. */
+        const val LINK_START = 0.95f
     }
 }

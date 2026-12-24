@@ -39,6 +39,7 @@ class MainActivityTest {
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.READ_SMS)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             rule.onNodeWithContentDescription("More").performClick()
+            rule.onNodeWithText("Settings").performClick()
             rule.onNodeWithText("Restore a backup").performClick()
             scenario.onActivity {
                 assertEquals(Intent.ACTION_OPEN_DOCUMENT, shadowOf(it).nextStartedActivity.action)

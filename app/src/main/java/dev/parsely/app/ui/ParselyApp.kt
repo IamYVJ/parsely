@@ -113,6 +113,7 @@ fun ParselyApp(
         }
 
         val state by vm.state.collectAsStateWithLifecycle()
+        val progress by vm.progress.collectAsStateWithLifecycle()
         val stack = rememberScreens()
         val today = rememberToday()
         fun push(s: Screen) = stack.add(s)
@@ -161,14 +162,24 @@ fun ParselyApp(
                 onToggleCombined = vm::toggleCombined,
                 onOpenCombined = { push(Screen.Combined) },
                 onSearch = { push(Screen.Search) },
+                onSettings = { push(Screen.Settings) },
+                onFaqs = { push(Screen.Faqs) },
+                onSupport = { push(Screen.Support) },
+                suggestionActions = suggestionActions,
+                progress = { progress },
+                today = today,
+            )
+            Screen.Settings -> SettingsScreen(
+                state = state,
+                onBack = ::pop,
                 onLabels = { push(Screen.Labels) },
                 onSubscriptions = { push(Screen.Subscriptions) },
                 lock = lock,
-                suggestionActions = suggestionActions,
                 backup = backup,
                 onKeepHistory = vm::setKeepHistory,
-                today = today,
             )
+            Screen.Faqs -> FaqsScreen(onBack = ::pop)
+            Screen.Support -> SupportScreen(onBack = ::pop)
             Screen.Subscriptions -> SubscriptionsScreen(state = state, onBack = ::pop, today = today)
             Screen.Search -> SearchScreen(state = state, onBack = ::pop, labelActions = labelActions, onCorrect = onCorrect)
             Screen.Labels -> LabelsScreen(
