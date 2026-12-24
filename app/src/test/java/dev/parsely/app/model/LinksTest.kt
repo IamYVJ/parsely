@@ -44,6 +44,42 @@ class LinksTest {
         assertEquals(mapOf("INR" to 12000.0), list.totals().spent)
     }
 
+    @Test fun aTransferBetweenOwnAccountsAtOneBankIsNotSpending() {
+        val t = linkEntries(
+            listOf(
+                e("AD-HDFCBK-S", 0, "UPDATE: INR 2,500.50 debited from HDFC Bank XX1234 on 20-DEC-26. Info: IB FUNDS TRANSFER DR-XXXXXXXXXX9876-ASHA VERMA. Avl bal:INR 20,000.00"),
+                e("AD-HDFCBK-S", 0, "Update! INR 2,500.50 deposited in HDFC Bank A/c XX9876 on 20-DEC-26 for IB FUNDS TRANSFER CR-XXXXXXXXXX1234-ASHA VERMA.Avl bal INR 70,000.00."),
+            ),
+        ).totals()
+        assertEquals(emptyMap<String, Double>(), t.spent)
+        assertEquals(emptyMap<String, Double>(), t.received)
+        assertEquals(mapOf("INR" to 2500.5), t.moved)
+    }
+
+    @Test fun twoAlertsWithTheNumberInTheNarrationCountOnce() {
+        val list = linkEntries(
+            listOf(
+                e("AD-HDFCBK-S", 0, "HDFC Bank: Rs 1500.00 debited from a/c **1234 on 14-12-26 to VPA shop@icici(UPI Ref No 434512345678). Not you? Call on 18002586161 to report"),
+                e("AD-HDFCBK-S", 0, "UPDATE: INR 1,500.00 debited from HDFC Bank XX1234 on 14-DEC-26. Info: UPI-Corner.Shop-shop@icici-ICIC0000001-434512345678-payment on APP. Avl bal:INR 9,000.00"),
+            ),
+        )
+        assertEquals(mapOf("INR" to 1500.0), list.withoutRepeats().totals().spent)
+    }
+
+    private fun numbered(hours: Long, ref: String) = e("AD-KOTAKB", hours, "INR 640 spent on Kotak Bank Card x1234 on 31-DEC-2026 at UPI-$ref-CHAIP. Avl limit INR 23977.")
+    private fun plain(hours: Long, to: String = "chaipoint@icici") = e("AD-KOTAKB", hours, "Rs.640.00 is spent on your Kotak credit card XXXX1234 to $to on 31-12-26.")
+
+    @Test fun aPlainAlertBesideANumberedOneCountsOnce() {
+        fun spent(vararg list: Entry) = linkEntries(list.toList()).withoutRepeats().totals().spent["INR"]
+        assertEquals(640.0, spent(numbered(0, "434512345678"), plain(0))!!, 0.001)
+        // Two real payments, each with both alerts.
+        assertEquals(1280.0, spent(numbered(0, "434512345678"), plain(0), numbered(0, "434512345679"), plain(0))!!, 0.001)
+        // Another payee, or another time, is another payment.
+        assertEquals(1280.0, spent(numbered(0, "434512345678"), plain(0, "bookshop@icici"))!!, 0.001)
+        assertEquals(1280.0, spent(numbered(0, "434512345678"), plain(1))!!, 0.001)
+        assertEquals(1280.0, spent(plain(0), plain(0))!!, 0.001)
+    }
+
     @Test fun savingsAndCardAtOneBank() {
         val list = linkEntries(
             listOf(

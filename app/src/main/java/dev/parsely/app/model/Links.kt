@@ -7,6 +7,7 @@ import dev.parsely.app.parse.Refunds
 import dev.parsely.app.parse.Transaction
 import dev.parsely.app.parse.TransferCandidate
 import dev.parsely.app.parse.Transfers
+import kotlin.math.abs
 
 /**
  * Ties transactions together: money moved between the user's own accounts ([Entry.transferWith])
@@ -43,11 +44,13 @@ private fun link(entries: List<Entry>, same: Map<Long, Long>): List<Entry> {
 }
 
 private const val SAME_PAYMENT_MS = 2L * 24 * 60 * 60 * 1000
+private const val TWIN_ALERT_MS = 2L * 60 * 1000
 
 /**
  * Messages that repeat a payment, such as a bank's two alerts for one UPI payment or a wallet's and
  * the bank's: the same payment number, direction and amount within two days. Each such message's id,
- * to the id of the one that says the most. Messages that give no number are never taken for repeats.
+ * to the id of the one that says the most. Messages that give no number are never taken for repeats,
+ * except the plain alert a bank sends beside a numbered one; see [twinAlerts].
  */
 private fun samePayments(entries: List<Entry>): Map<Long, Long> {
     val out = HashMap<Long, Long>()
@@ -69,7 +72,33 @@ private fun samePayments(entries: List<Entry>): Map<Long, Long> {
                 rest = rest - group.toSet()
             }
         }
+    twinAlerts(entries.filter { it.sms.id !in out }, out)
     return out
+}
+
+/**
+ * Adds to [out] the pairs where one sender reports a payment twice within two minutes, once with its number
+ * and once without. The card, amount and name must all agree, and each alert is in one pair at most, so a
+ * second payment of the same amount, which brings its own alerts, still counts.
+ */
+private fun twinAlerts(entries: List<Entry>, out: HashMap<Long, Long>) {
+    fun keyOf(e: Entry) = e.txn!!.let { listOf(e.senderKey, e.account, it.type, Math.round(it.amount * 100), it.currency) }
+    val (numbered, plain) = entries.filter { it.txn != null && it.account != null }.partition { it.txn!!.ref != null }
+    val plainBy = plain.groupBy(::keyOf)
+    for (e in numbered.sortedBy { it.sms.date }) {
+        val twin = plainBy[keyOf(e)].orEmpty()
+            .filter { it.sms.id !in out && abs(it.sms.date - e.sms.date) <= TWIN_ALERT_MS && sameName(it, e) }
+            .minByOrNull { abs(it.sms.date - e.sms.date) } ?: continue
+        out[twin.sms.id] = e.sms.id
+        out[e.sms.id] = e.sms.id
+    }
+}
+
+/** Whether both name the same payee, which one of them may cut short: "SWIGG" and "swiggy@icici". */
+private fun sameName(a: Entry, b: Entry): Boolean {
+    val x = a.txn?.counterparty?.lowercase()?.filter(Char::isLetterOrDigit) ?: return false
+    val y = b.txn?.counterparty?.lowercase()?.filter(Char::isLetterOrDigit) ?: return false
+    return minOf(x.length, y.length) >= 4 && (x.startsWith(y) || y.startsWith(x))
 }
 
 /** Whether [a] and [b] can be one account: the same digits, as far as both show them, or one not given. */
