@@ -101,11 +101,14 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onTagSenders,
-                icon = { Icon(Icons.Default.Sell, contentDescription = null) },
-                text = { Text("Tag senders") },
-            )
+            // There are no senders to tag until the messages are read.
+            if (!state.loading) {
+                ExtendedFloatingActionButton(
+                    onClick = onTagSenders,
+                    icon = { Icon(Icons.Default.Sell, contentDescription = "Tag senders") },
+                    text = { Text("Tag senders") },
+                )
+            }
         },
     ) { padding ->
         when {

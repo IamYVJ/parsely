@@ -148,6 +148,7 @@ class HomeScreenTest {
 
     @Test fun theMenuHasSettingsFaqsAndSupportEvenWithNoCategories() {
         show(UiState(loading = false))
+        rule.onNodeWithContentDescription("Tag senders").assertExists()
         for (item in listOf("Settings", "FAQs", "Support")) {
             rule.onNodeWithContentDescription("More").performClick()
             rule.onNodeWithText(item).performClick()
@@ -159,6 +160,7 @@ class HomeScreenTest {
         var done by mutableStateOf(0f)
         show(UiState(), progress = { done })
         rule.onNodeWithText("Reading your messages…").assertExists()
+        rule.onNodeWithContentDescription("Tag senders").assertDoesNotExist()
         done = 0.6f
         rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0.6f, 0f..1f))).assertExists()
     }
