@@ -168,11 +168,11 @@
         <p class="lead">Parsely is an Android app that reads the bank and card messages already on your phone
           and turns them into a clean list of what came in and what went out, grouped the way you want.
           Nothing leaves your phone.</p>
-        <a class="btn" href="https://github.com/IamYVJ/parsely/releases/download/v0.4.0/parsely-0.4.0.apk">
+        <a class="btn" href="https://github.com/IamYVJ/parsely/releases/download/v0.5.0/parsely-0.5.0.apk">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
           Download APK
         </a>
-        <div class="meta">Version 0.4.0 · 1.9 MB · Android 8.0 or newer ·
+        <div class="meta">Version 0.5.0 · 2.0 MB · Android 8.0 or newer ·
           <a href="https://github.com/IamYVJ/parsely/releases">All releases</a></div>
       </div>
 
@@ -232,7 +232,12 @@
           <li>The only permission it asks for is <strong>Read SMS</strong>.</li>
           <li>It has <strong>no internet permission</strong>, so it cannot send anything anywhere.</li>
           <li>No account, no sign-up, no ads, no analytics.</li>
-          <li>Your tags are saved on the device only. Uninstall the app and they are gone.</li>
+          <li>Your categories, tags and corrections are saved on this phone only. Uninstalling the app removes them, so
+            <strong>save a backup</strong> first if you want them again. The backup file has no messages or transactions
+            in it, but it isn't encrypted and names your senders, card endings and labelled merchants, so keep it
+            somewhere private.</li>
+          <li>Transactions stay when you delete their SMS, because Parsely keeps its own copy of those messages where
+            only it can read them. You can turn this off, which removes the copies.</li>
           <li>The code is open on <a href="https://github.com/IamYVJ/parsely">GitHub</a>, so you can check all of this yourself.</li>
         </ul>
       </div>
@@ -245,7 +250,7 @@
       <p class="sub">Parsely is not on the Play Store. You install the APK directly, which takes about a minute.</p>
       <ol class="steps">
         <li><strong>Download the APK</strong> on your phone:
-          <a href="https://github.com/IamYVJ/parsely/releases/download/v0.4.0/parsely-0.4.0.apk">parsely-0.4.0.apk</a>.</li>
+          <a href="https://github.com/IamYVJ/parsely/releases/download/v0.5.0/parsely-0.5.0.apk">parsely-0.5.0.apk</a>.</li>
         <li><strong>Open the file</strong> from your notifications or Downloads. If Android asks, allow your browser
           or file manager to install unknown apps.</li>
         <li><strong>Tap Install.</strong> Google Play Protect may warn you because the app reads SMS and does not come
@@ -254,7 +259,7 @@
       </ol>
       <div class="note">
         Want to check the file? Its SHA-256 is<br>
-        <span class="hash">660c1a01f1945279dcd3461b0f9037f329482769cd5b651eac9a4e270f17fc1e</span><br>
+        <span class="hash">26f6b4953dc866abb567d26351bcafd169537ecf631d46616ea3827a4c21efd0</span><br>
         You can also build it yourself from the source with <code>./gradlew assembleRelease</code>.
       </div>
     </div>

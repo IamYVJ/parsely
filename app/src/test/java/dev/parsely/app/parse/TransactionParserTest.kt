@@ -450,6 +450,46 @@ class TransactionParserTest {
         )) assertNull(body, p(body))
     }
 
+    @Test fun aPaymentLodgedOrAskedForIsNotMade() {
+        for (body in listOf(
+            "Alert!HDFC Bank Mandate reference no: HDFC7000000000000001 issued to Example Clearing Ltd with value Rs. 5000.00 and frequency ADHO is received today for processing.",
+            "Dear ABCXXXXX1Z IPO Example Foods Limited : App no 1234567890123456 for Rs 15000.00 received. Refer your registered email id for details- NSEIL",
+            "Thank you for choosing MOVERS. Final price for your House Shifting on 23-12-2026 is Rs.9000.To confirm your slot, please make an advance payment of Rs.500.0. Click here to Pay: example.in",
+            "Payment of INR 5,000 was received for your ICICI Bank credit card XXXX-1234 on 25-Nov-2026 and you have earned 5,000 coins. Payment will be credited to credit card account within the next 14 minutes.",
+        )) assertNull(body, p(body))
+    }
+
+    @Test fun aRealPaymentBesideARequestStillCounts() {
+        assertEquals(200.0, p("Rs 200 paid to MOVERS. Please make a payment of Rs 300 on delivery.")!!.amount, 0.001)
+        assertEquals(TxnType.DEBIT, p("Rs.500.00 debited from A/c XX1234 on 05-12-26 towards IPO Example Foods, App no 123456.")!!.type)
+        assertEquals(TxnType.DEBIT, p("INR 100.00 debited to HDFC Bank A/C No XX1234 towards Example Fund under mandate HDFC7000000000000001")!!.type)
+    }
+
+    @Test fun moneyOffAPurchaseIsAnOffer() {
+        for (body in listOf(
+            "Redeem your exclusive offer - Rs.500 Off on purchase of Rs.2490. Shop at stores & website",
+            "India's Biggest Sale! Buy 1kg Onion at just Rs.1 on purchase of Rs.499. 25% Off on Cold Drinks",
+        )) assertNull(body, p(body))
+        assertEquals(450.0, p("Rs 450 spent on Card XX1234 at SHOP. Get Rs.50 off on purchase of Rs.500 next time")!!.amount, 0.001)
+    }
+
+    @Test fun aChequePaidFromTheAccountIsADebit() {
+        val t = p("Received Chq# 000012 of INR 500.00 for payment on 02-DEC-26. Paid from your HDFC Bank A/c XX1234. Avl Bal INR 9,000.00. Not you? Call 1800")!!
+        assertEquals(TxnType.DEBIT, t.type)
+        assertEquals(500.0, t.amount, 0.001)
+        assertEquals("XX1234", t.account)
+        assertNull(t.counterparty)
+        // A cheque paid in is still a credit.
+        assertEquals(TxnType.CREDIT, p("Rs 500 credited to A/c XX1234 on 02-12-26 by cheque no 000012")!!.type)
+    }
+
+    @Test fun accountNamedOnlyByItsBank() {
+        assertEquals("XX1234", TransactionParser.accountOf("INR 500.00 debited from HDFC Bank XX1234 on 20-DEC-26. Info: IB FUNDS TRANSFER DR-XXXXXXXXXX9876-ASHA", "HDFCBK"))
+        // The other side's number is not the user's.
+        assertNull(TransactionParser.accountOf("INR 500.00 received from HDFC Bank XX1234 on 20-DEC-26", "HDFCBK"))
+        assertNull(TransactionParser.accountOf("INR 500.00 credited to ICICI Bank XX1234 on 20-DEC-26", "HDFCBK"))
+    }
+
     @Test fun noAmountIgnored() {
         assertNull(p("Your card ending 1234 has been dispatched."))
     }

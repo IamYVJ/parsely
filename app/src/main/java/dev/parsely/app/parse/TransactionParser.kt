@@ -86,7 +86,22 @@ object TransactionParser {
         """(?i)\b(?:get|earn|enjoy|avail|win|flat|up ?to|assured)\b[^!?;]{0,50}\b(?:cashback|off|discount|vouchers?|rewards?)\b|""" +
             """\bcashback\s+(?:up ?to|on|offer)\b|""" +
             """\b(?:mandate|auto-?pay|standing instruction)\b[^!?;]{0,60}\b(?:set ?up|created|registered|approved|activated|modified|cancelled|revoked)\b|""" +
-            """\b(?:set ?up|created|registered|approved|activated|modified|cancelled|revoked)\b[^!?;]{0,40}\b(?:mandate|auto-?pay|standing instruction)\b""",
+            """\b(?:set ?up|created|registered|approved|activated|modified|cancelled|revoked)\b[^!?;]{0,40}\b(?:mandate|auto-?pay|standing instruction)\b|""" +
+            // "Rs.500 Off on purchase of Rs.2490", "Onion at just Rs.1 on purchase of Rs.499"
+            """$CUR$GAP[0-9][0-9,]*(?:/-)?\s*off\b|""" +
+            """\bon\s+(?:an?\s+|any\s+|min(?:imum)?\.?\s+)?purchases?\s+(?:of|above|over|worth)\s+$CUR""",
+    )
+
+    // A payment that has been asked for or lodged, not made: a mandate presented to the bank with the most it
+    // may take ("received today for processing"), or an IPO application the exchange has noted.
+    private val lodgedRx = Regex(
+        """(?i)\bmandate\b[^!?;]*\breceived\b[^.!?;]*\bfor processing\b|""" +
+            """\bIPO\b[^!?;]*\bapp(?:lication)?\.?\s+(?:no|number)\b[^!?;]*$CUR$GAP[0-9][0-9,.]*\s+received\b""",
+    )
+    // An app that pays card bills has the money, but the card doesn't yet: the bank's own message counts.
+    private val passedOnRx = Regex("""(?i)\bpayment will be credited to (?:your |the )?credit card\b""")
+    private val askRx = Regex(
+        """(?i)\bplease\s+(?:make|complete)\s+(?:an?\s+|the\s+|your\s+)?(?:[a-z]+\s+)?payment\b(?:\s+of\s+$CUR$GAP[0-9][0-9,.]*)?""",
     )
     private val dueRx = Regex(
         """(?i)\b(?:(?:minimum|total) (?:amount )?due|is due|due (?:date|on|by)|statement (?:is|has been) generated)\b""",
@@ -151,6 +166,9 @@ object TransactionParser {
     )
     private val receivedRx = Regex("""(?i)\breceived\b""")
 
+    // "Received Chq# 000012 of INR 500.00 for payment ... Paid from your A/c XX1234": the cheque came in, the money went out.
+    private val chequePaidRx = Regex("""(?i)\b(?:chq|cheque)\b[^;]*\bpaid from your\b""")
+
     // Confirmations that money sent has arrived: "credited to beneficiary RAVI", "RAVI's beneficiary a/c has been credited".
     private val beneficiaryRx = Regex(
         """(?i)\bcredited\s+(?:in)?to\s+(?:the\s+|your\s+)?(?:beneficiary|payee|recipient)\b|""" +
@@ -200,16 +218,24 @@ object TransactionParser {
     )
     private val endingRx = Regex("""(?i)ending(?:\s+with|\s+in)?\s+(\d{3,6})""")
 
+    // "debited from HDFC Bank XX1234", with no word for account before the number. Only on the user's side of the payment.
+    private val bankNumberRx = Regex(
+        """(?i)\b(?:(?:debited|deducted|withdrawn|sent|paid)\s+from|(?:credited|deposited)\s+(?:to|in))\s+(?:your\s+)?""" +
+            """(?:[a-z]+\s+){1,3}bank\s+[x*]+\s?(\d{3,6})\b""",
+    )
+
     // Only the user's own UPI ID: "your VPA abc@okhdfc". "to VPA", "from VPA" and
     // "a/c linked to VPA" name the other party.
     private val ownVpaRx = Regex("""(?i)\byour\s+(?:upi\s+)?(?:vpa|upi\s+id)\s*[:\-]?\s*([a-z0-9.\-_]+@[a-z]+)\b(?!\.[a-z])""")
 
     private val upiRefRx = Regex("""(?i)(?:upi|imps|p2a|p2m|rrn|ref(?:erence)?(?:\s*(?:no|number|id))?)\W{0,3}(\d{12})(?!\d)""")
+    // HDFC's "Info: UPI-SHOP-shop@icici-ICIC0000001-434512345678-note" puts it after the payee and the bank's code.
+    private val upiInfoRefRx = Regex("""(?i)\bUPI-[^;]{1,90}?-(\d{12})(?![0-9])""")
     // A mandate's UMRN looks alike but stays the same every month.
     private val utrRx = Regex("""(?<![A-Za-z0-9])(?<!UMRN[ :]{1,2})([A-Z]{4}[A-Z0-9][0-9]{8,17})(?![A-Za-z0-9])""")
 
     private fun refOf(text: String): String? =
-        upiRefRx.find(text)?.groupValues?.get(1) ?: utrRx.find(text)?.groupValues?.get(1)
+        (upiRefRx.find(text) ?: upiInfoRefRx.find(text))?.groupValues?.get(1) ?: utrRx.find(text)?.groupValues?.get(1)
 
     fun parse(body: String, senderKey: String? = null): Transaction? {
         val text = body.replace('\n', ' ').replace(Regex("\\s+"), " ").trim()
@@ -238,7 +264,9 @@ object TransactionParser {
         val refund = !cardPayment && refundRx.containsMatchIn(text) &&
             !pendingRx.containsMatchIn(text) &&
             (!notRefundRx.containsMatchIn(text) || failedAndReversedRx.containsMatchIn(text))
+        val chequePaid = chequePaidRx.containsMatchIn(text)
         val type = when {
+            chequePaid -> TxnType.DEBIT
             cardPayment || refund -> TxnType.CREDIT
             isSentAway(text, senderKey) -> TxnType.DEBIT
             creditAt < 0 -> TxnType.DEBIT
@@ -261,8 +289,8 @@ object TransactionParser {
             type = type,
             amount = txnAmount.value,
             currency = txnAmount.currency,
-            // A card bill payment has no merchant; any "for ..." in it is boilerplate.
-            counterparty = if (cardPayment) null
+            // A card bill payment or a cheque names no merchant; any "for ..." in it is boilerplate.
+            counterparty = if (cardPayment || chequePaid) null
             else counterparty(text, type)?.takeUnless { paysCard && it.equals("credit", ignoreCase = true) },
             account = accountOf(text, senderKey),
             balance = balance?.value,
@@ -280,6 +308,12 @@ object TransactionParser {
     private fun isNotice(text: String): Boolean {
         if (ignoreRx.containsMatchIn(text.replace(adviceRx, " "))) return true
         val said = text.replace(conditionRx, " ")
+        if (passedOnRx.containsMatchIn(said)) return true
+        // "The price is Rs 900. Please make a payment of Rs 100": nothing else says that money moved.
+        if (askRx.containsMatchIn(said)) {
+            val rest = said.replace(askRx, " ")
+            if (!drCrRx.containsMatchIn(rest) && firstIndex(rest.lowercase(), debitWords + creditWords) < 0) return true
+        }
         // Nothing but a condition: "If your txn of Rs 500 failed, it will be refunded".
         if (said != text && findAmounts(said).isEmpty()) return true
         if (failedRx.containsMatchIn(said) && (!failedAndReversedRx.containsMatchIn(said) || pendingRx.containsMatchIn(said))) return true
@@ -293,7 +327,7 @@ object TransactionParser {
         // An offer under a payment ("... Get 5% cashback on your next spend") doesn't undo it.
         val offer = sentences.indexOfFirst { offerRx.containsMatchIn(it) }
         if (offer >= 0 && (moved < 0 || offer < moved)) return true
-        return moved < 0 && dueRx.containsMatchIn(said)
+        return moved < 0 && (dueRx.containsMatchIn(said) || lodgedRx.containsMatchIn(said))
     }
 
     /** Whether the credit in [text] went to someone else's account, or to the user's at another bank: money out here. */
@@ -399,6 +433,8 @@ object TransactionParser {
         accountRx.findAll(text).firstOrNull { !isOthers(it.range.first) }
             ?.let { return "XX" + it.groupValues[2].takeLast(4) }
         endingRx.findAll(text).firstOrNull { !isOthers(it.range.first) }
+            ?.let { return "XX" + it.groupValues[1].takeLast(4) }
+        bankNumberRx.findAll(text).firstOrNull { !isOthers(it.groups[1]!!.range.first) }
             ?.let { return "XX" + it.groupValues[1].takeLast(4) }
         ownVpaRx.find(text)?.let { return it.groupValues[1].lowercase() }
         return null

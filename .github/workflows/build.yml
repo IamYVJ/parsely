@@ -31,6 +31,19 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease
+      # Shown on the run's page: what a release page needs, and proof that it updates the last release.
+      - name: Describe APK
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          {
+            echo "size: $(stat -c %s "$apk")"
+            echo "sha256: $(sha256sum "$apk" | cut -d' ' -f1)"
+            "$tools/apksigner" verify --print-certs "$apk" | grep 'certificate SHA-256'
+            "$tools/aapt2" dump badging "$apk" | grep -E '^(package|uses-permission):'
+          } > "$RUNNER_TEMP/apk.txt"
+          cat "$RUNNER_TEMP/apk.txt"
+          echo "::notice title=APK::$(sed ':a;N;$!ba;s/\n/%0A/g' "$RUNNER_TEMP/apk.txt")"
       - uses: actions/upload-artifact@v4
         with:
           name: parsely-apk
