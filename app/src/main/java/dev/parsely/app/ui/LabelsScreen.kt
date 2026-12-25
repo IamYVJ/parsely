@@ -20,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Label
@@ -145,14 +143,13 @@ private fun LabelCard(
     onDelete: (() -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).animateContentSize()) {
+    Panel(Modifier.padding(horizontal = 16.dp, vertical = 5.dp).animateContentSize()) {
         Column(Modifier.clickable(onClick = onToggle).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         total.label?.name ?: "No label",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
                         color = if (total.label == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
@@ -161,7 +158,7 @@ private fun LabelCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(money(total.amount, total.currency), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(money(total.amount, total.currency), style = MaterialTheme.typography.titleMedium)
                 if (onRename != null && onDelete != null) {
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Label options") }
@@ -177,7 +174,7 @@ private fun LabelCard(
             Spacer(Modifier.height(6.dp))
             Box(
                 Modifier.padding(end = 12.dp).fillMaxWidth(share.toFloat().coerceIn(0.01f, 1f)).height(4.dp)
-                    .background(debitColor(), RoundedCornerShape(2.dp)),
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)),
             )
             if (open) {
                 Spacer(Modifier.height(8.dp))

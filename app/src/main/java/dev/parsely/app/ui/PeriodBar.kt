@@ -3,12 +3,13 @@ package dev.parsely.app.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DropdownMenu
@@ -47,22 +48,16 @@ internal fun PeriodBar(period: Period, onChange: (Period) -> Unit, today: LocalD
     // When switching kind, start from the period's last day, but not after today.
     val anchor = period.last?.let { minOf(it, today) } ?: today
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val previous = period.previous()
-        IconButton(onClick = { previous?.let(onChange) }, enabled = previous != null) {
-            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous period")
-        }
-        Text(periodLabel(period, today), modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        val next = period.next()?.takeIf { it.startedBy(today) }
-        IconButton(onClick = { next?.let(onChange) }, enabled = next != null) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "Next period")
-        }
-        Box {
-            TextButton(onClick = { menu = true }) {
-                Text("Period")
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+        Box(Modifier.weight(1f)) {
+            TextButton(
+                onClick = { menu = true },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            ) {
+                Text(periodLabel(period, today), style = MaterialTheme.typography.titleMedium)
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Change period", modifier = Modifier.padding(start = 4.dp).size(20.dp))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Month") }, onClick = { menu = false; onChange(Period.Month(YearMonth.from(anchor))) })
@@ -74,6 +69,14 @@ internal fun PeriodBar(period: Period, onChange: (Period) -> Unit, today: LocalD
                 DropdownMenuItem(text = { Text("Custom range…") }, onClick = { menu = false; picking = true })
                 DropdownMenuItem(text = { Text("All time") }, onClick = { menu = false; onChange(Period.AllTime) })
             }
+        }
+        val previous = period.previous()
+        IconButton(onClick = { previous?.let(onChange) }, enabled = previous != null) {
+            Icon(Icons.Default.ChevronLeft, contentDescription = "Previous period")
+        }
+        val next = period.next()?.takeIf { it.startedBy(today) }
+        IconButton(onClick = { next?.let(onChange) }, enabled = next != null) {
+            Icon(Icons.Default.ChevronRight, contentDescription = "Next period")
         }
     }
     if (picking) {

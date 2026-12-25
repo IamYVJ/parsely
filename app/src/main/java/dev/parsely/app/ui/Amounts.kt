@@ -1,10 +1,7 @@
 package dev.parsely.app.ui
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -16,21 +13,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.dp
 import dev.parsely.app.model.Totals
 
-/** Spent and Received side by side, each shrinking to fit its half rather than wrapping. */
+/** What was spent, large, with what was received under it. */
 @Composable
-internal fun SpentReceived(totals: Totals, style: TextStyle) {
-    Row(Modifier.fillMaxWidth()) {
-        Column(Modifier.weight(1f)) {
-            Text("Spent", style = MaterialTheme.typography.labelMedium)
-            FitText(moneyMap(totals.spent), style, debitColor())
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Received", style = MaterialTheme.typography.labelMedium)
-            FitText(moneyMap(totals.received), style, creditColor())
+internal fun SpentReceived(totals: Totals, title: String = "Spent", style: TextStyle = MaterialTheme.typography.displaySmall) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FitText(moneyMap(totals.spent), style, MaterialTheme.colorScheme.onSurface)
+        if (totals.received.isNotEmpty()) {
+            FitText("${moneyMap(totals.received)} received", MaterialTheme.typography.bodyMedium, creditColor())
         }
     }
 }

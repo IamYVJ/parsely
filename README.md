@@ -45,8 +45,9 @@ Website: https://iamyvj.github.io/parsely/
   received" message counts even when it names no card. Payments with different UPI numbers, or that name
   different people (₹500 to a shop, ₹500 from a friend), are never taken for a transfer.
 - A UPI alert that names no card but names your own UPI ID ("your VPA …") is grouped under that ID.
-- **Combined**: with two or more categories, Home has a *Combined* card. Pick categories (say every credit
-  card) to see them added together; tap it for the full view. Money moved between them is left out.
+- **Home's total**: the amount at the top of Home is what you spent this month in all your categories together. With two
+  or more, the button under it picks which ones count (say every credit card). Tap the amount for the full view, called
+  *Combined*. Money moved between them is left out.
 - **Spent by month**: a category shows a bar chart of the six months up to the end of the period shown, for all cards
   or the one picked. Tap a bar to read its amount.
 - **Available**: the latest balance or limit left the bank reported, per card under *By card*, or in the
@@ -55,7 +56,7 @@ Website: https://iamyvj.github.io/parsely/
   change its amount, or say it is *Not a transaction*. The correction is kept when messages are read again, holds for
   every message about that payment, and can be undone at once or later. A message marked as not a transaction is under
   *All messages*, where *Count it again* brings it back.
-- **Periods**: a category and *Spending by label* show one month at first. *Period* switches to a year, a
+- **Periods**: a category and *Spending by label* show one month at first. Tap the month to switch to a year, a
   financial year (April to March), a custom range of days (picked in a calendar, or typed) or all time; the arrows
   step to the period before or after, of the same length. Budgets show only for a single month.
 - **Category**: credits and debits grouped by day, with Spent and Received for the period. Switch to
@@ -107,7 +108,7 @@ Website: https://iamyvj.github.io/parsely/
   screen lock when it opens, and again after it has been in the background for 30 seconds. It is off by default,
   and turning it on or off asks for the same sign-in first. While it is on, the app's screens are hidden from the
   recent apps view and screenshots. If the phone's screen lock is removed, the app lock turns itself off.
-- **Home's menu** (the three dots) has *Settings*, *FAQs* and *Support*. Support links to this project's GitHub issues
+- **Home's menu** (the three dots) has *Settings*, *FAQs*, *Support* and *Refresh*. Support links to this project's GitHub issues
   and the developer's LinkedIn; links open outside the app, as the app itself has no internet access.
 - **Search**: the search button on Home finds transactions in your categories, across every month, by merchant,
   card, sender, category, label or message text. A number such as `1299` or `₹1,299` also finds that amount (to the rupee;

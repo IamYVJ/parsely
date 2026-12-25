@@ -101,6 +101,20 @@ data class UiState(
     /** Whether transactions stay after their message is deleted. */
     val keepHistory: Boolean = true,
 ) {
+    /** The categories added together on Home: those picked, or all of them when none are. */
+    val combinedIds: Set<String>
+        get() {
+            val all = categories.map { it.id }.toSet()
+            return combined.intersect(all).ifEmpty { all }
+        }
+
+    /** What to save as picked once [categoryId] is added or taken out; nothing stands for all, new ones too. */
+    fun combinedToggling(categoryId: String): Set<String> {
+        val now = combinedIds
+        val next = if (categoryId in now) now - categoryId else now + categoryId
+        return if (next.size == categories.size) emptySet() else next
+    }
+
     /** The messages to save so their transactions outlast them: those in the inbox and in a category. */
     fun messagesToKeep(): List<Sms> =
         entries.filter { !it.sms.isDeleted && (it.original ?: it.txn) != null && categoryOf(it) != null }.map { it.sms }
@@ -148,13 +162,6 @@ data class UiState(
 
     fun sendersFor(categoryIds: Set<String>): List<SenderInfo> =
         senders.filter { s -> categoryIds.any { Tags.senderIn(tags, s.key, it) } }
-
-    /** What feeds these categories, e.g. "HSBCIN", "HDFCBK Regalia". */
-    fun sourcesFor(categoryIds: Set<String>): List<String> = sendersFor(categoryIds).flatMap { s ->
-        val whole = if (tags[s.key] in categoryIds) listOf(s.key) else emptyList()
-        whole + Tags.accountTags(tags, s.key).filterValues { it in categoryIds }.keys.sorted()
-            .map { "${s.key} ${cardName(s.key, it)}" }
-    }
 }
 
 /**

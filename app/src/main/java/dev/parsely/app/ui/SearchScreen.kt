@@ -3,21 +3,17 @@ package dev.parsely.app.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -62,19 +58,11 @@ fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions,
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
-                placeholder = { Text("Merchant, amount, card or text") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear") }
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = SearchKeyboard,
+            SearchField(
+                query,
+                { query = it },
+                "Merchant, amount, card or text",
+                Modifier.focusRequester(focus),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
             )
             // Here, not above the Scaffold: its content is attached after the screen's own effects run.
@@ -89,17 +77,15 @@ fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions,
                     }
                     results.isEmpty() -> item { Hint("No transactions match.") }
                     else -> item {
-                        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                            Column(Modifier.padding(16.dp)) {
-                                SpentReceived(totals, MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "${results.size} match${if (results.size == 1) "" else "es"}" +
-                                        if (totals.moved.isNotEmpty()) " · leaves out ${moneyMap(totals.moved)} moved between your accounts" else "",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                RefundedNote(totals)
-                            }
+                        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                            SpentReceived(totals, style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                "${results.size} match${if (results.size == 1) "" else "es"}" +
+                                    if (totals.moved.isNotEmpty()) " · leaves out ${moneyMap(totals.moved)} moved between your accounts" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            RefundedNote(totals)
                         }
                     }
                 }
@@ -107,9 +93,9 @@ fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions,
                     item(key = "month-$month") {
                         Text(
                             "${monthLabel(month)} · ${entries.size}",
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     items(entries, key = { it.sms.id }) { e ->

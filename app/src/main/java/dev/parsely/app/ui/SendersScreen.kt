@@ -1,6 +1,5 @@
 package dev.parsely.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,22 +12,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -46,6 +40,7 @@ import dev.parsely.app.data.Category
 import dev.parsely.app.data.SenderEdit
 import dev.parsely.app.data.Tags
 import dev.parsely.app.model.*
+import dev.parsely.app.model.localDate
 
 private enum class SenderFilter(val label: String) {
     Banks("With transactions"),
@@ -96,21 +91,13 @@ fun SendersScreen(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                placeholder = { Text("Search sender, number or text") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                keyboardOptions = SearchKeyboard,
-            )
+            SearchField(query, { query = it }, "Search sender, number or text")
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SenderFilter.entries.forEach { f ->
-                    FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f.label) })
+                    Pill(f.label, selected = filter == f, onClick = { filter = f })
                 }
             }
             val suggestions = rememberSuggestions(state)
@@ -134,7 +121,6 @@ fun SendersScreen(
                     }
                     items(shown, key = { it.key }) { s ->
                         SenderRow(s, tagLabel(state, s.key), hasNewCard = state.newCards(s).isNotEmpty(), onClick = { editing = s })
-                        HorizontalDivider()
                     }
                 }
             }
@@ -168,43 +154,37 @@ private fun tagLabel(state: UiState, senderKey: String): String {
 }
 
 @Composable
-private fun SenderRow(s: SenderInfo, categoryName: String?, hasNewCard: Boolean, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = {
-            Box(
-                Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    s.key.firstOrNull()?.uppercase() ?: "?",
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-        },
-        headlineContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(s.key, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun SenderRow(s: SenderInfo, categoryName: String, hasNewCard: Boolean, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(s.key, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (hasNewCard) {
                     Spacer(Modifier.size(6.dp))
                     NewBadge()
                 }
             }
-        },
-        supportingContent = {
-            Column {
-                Text(
-                    "${s.count} message${if (s.count == 1) "" else "s"}" +
-                        (if (s.txnCount > 0) " · ${s.txnCount} transactions" else "") +
-                        " · ${shortDateTime(s.last.date)}",
-                    style = MaterialTheme.typography.labelSmall,
-                )
-                Text(s.last.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        },
-        trailingContent = {
-            AssistChip(onClick = onClick, label = { Text(categoryName ?: "Tag") })
-        },
-    )
+            Text(
+                categoryName,
+                modifier = Modifier.widthIn(max = 180.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Text(
+            (if (s.txnCount > 0) "${s.txnCount} transaction${if (s.txnCount == 1) "" else "s"}" else "${s.count} message${if (s.count == 1) "" else "s"}") +
+                " · last ${shortDate(localDate(s.last.date))}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            s.last.body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

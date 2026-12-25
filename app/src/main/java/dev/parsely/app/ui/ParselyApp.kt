@@ -199,7 +199,7 @@ fun ParselyApp(
             Screen.Combined -> CategoryScreen(
                 state = state,
                 category = null,
-                categoryIds = state.combined,
+                categoryIds = state.combinedIds,
                 onBack = ::pop,
                 onManageSenders = { push(Screen.Senders) },
                 onRename = {},

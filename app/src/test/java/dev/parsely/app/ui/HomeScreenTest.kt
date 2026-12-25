@@ -5,7 +5,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasProgressBarRangeInfo
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -60,7 +64,7 @@ class HomeScreenTest {
                     state = state,
                     onOpenCategory = { opened = it },
                     onTagSenders = {},
-                    onRefresh = {},
+                    onRefresh = { opened = "Refresh" },
                     onToggleCombined = {},
                     onOpenCombined = {},
                     onSearch = {},
@@ -137,19 +141,19 @@ class HomeScreenTest {
                 )
             }
         }
-        rule.onNodeWithText("This month · December 2026").assertExists()
-        rule.onNodeWithText("0 senders · 1 transaction this month").assertExists()
+        rule.onNodeWithText("Spent in December 2026").assertExists()
+        rule.onNodeWithText("1 transaction").assertExists()
         // Midnight passes and no message comes in.
         day = LocalDate.of(2027, 1, 1)
         rule.waitForIdle()
-        rule.onNodeWithText("This month · January 2027").assertExists()
-        rule.onNodeWithText("0 senders · 0 transactions this month").assertExists()
+        rule.onNodeWithText("Spent in January 2027").assertExists()
+        rule.onNodeWithText("0 transactions").assertExists()
     }
 
     @Test fun theMenuHasSettingsFaqsAndSupportEvenWithNoCategories() {
         show(UiState(loading = false))
-        rule.onNodeWithContentDescription("Tag senders").assertExists()
-        for (item in listOf("Settings", "FAQs", "Support")) {
+        rule.onNodeWithText("Tag senders").assertExists()
+        for (item in listOf("Settings", "FAQs", "Support", "Refresh")) {
             rule.onNodeWithContentDescription("More").performClick()
             rule.onNodeWithText(item).performClick()
             assertEquals(item, opened)
@@ -160,9 +164,48 @@ class HomeScreenTest {
         var done by mutableStateOf(0f)
         show(UiState(), progress = { done })
         rule.onNodeWithText("Reading your messages…").assertExists()
-        rule.onNodeWithContentDescription("Tag senders").assertDoesNotExist()
+        rule.onNodeWithText("Tag senders").assertDoesNotExist()
         done = 0.6f
         rule.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo(0.6f, 0f..1f))).assertExists()
+    }
+
+    @Test fun thePillPicksWhatIsAddedUp() {
+        fun spent(id: Long, key: String, amount: Double) = Entry(
+            sms = Sms(id, key, "spent", at(today)),
+            senderKey = key,
+            account = null,
+            txn = Transaction(TxnType.DEBIT, amount, "INR", "Shop", null, null),
+        )
+        val both = UiState(
+            loading = false,
+            entries = listOf(spent(1, "HDFCBK", 3000.0), spent(2, "HSBCIN", 450.0)),
+            tags = mapOf("HDFCBK" to "c", "HSBCIN" to "d"),
+            categories = listOf(Category("c", "Cards"), Category("d", "Other")),
+        )
+        var state by mutableStateOf(both)
+        rule.setContent {
+            MaterialTheme {
+                HomeScreen(
+                    state = state,
+                    onOpenCategory = {},
+                    onTagSenders = {},
+                    onRefresh = {},
+                    onToggleCombined = { state = state.copy(combined = state.combinedToggling(it)) },
+                    onOpenCombined = {},
+                    onSearch = {},
+                    onSettings = {},
+                    onFaqs = {},
+                    onSupport = {},
+                )
+            }
+        }
+        rule.onNodeWithText("₹3,450", substring = true).assertExists()
+        rule.onNodeWithText("All categories").performClick()
+        rule.onNode(hasText("Cards") and hasAnyAncestor(isPopup())).performClick()
+        rule.onNodeWithText("₹3,450", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("1 of 2 categories").assertExists()
+        // The one left can't be taken out as well.
+        rule.onNode(hasText("Other") and hasAnyAncestor(isPopup())).assertIsNotEnabled()
     }
 
     @Test fun noBillsNoSection() {

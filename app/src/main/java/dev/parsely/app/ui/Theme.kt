@@ -1,15 +1,20 @@
 package dev.parsely.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-val DebitColor = Color(0xFFC62828)
 val CreditColor = Color(0xFF2E7D32)
-val DebitColorDark = Color(0xFFEF9A9A)
 val CreditColorDark = Color(0xFFA5D6A7)
 
 // Built around the icon's green, #2E7D32, rather than taken from the phone's wallpaper.
@@ -27,24 +32,24 @@ private val LightColors = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFBCEBF0),
     onTertiaryContainer = Color(0xFF002023),
-    background = Color(0xFFFCFEFA),
-    onBackground = Color(0xFF191D18),
-    surface = Color(0xFFFCFEFA),
-    onSurface = Color(0xFF191D18),
-    surfaceVariant = Color(0xFFDEE5D9),
-    onSurfaceVariant = Color(0xFF424940),
+    background = Color(0xFFFFFFFF),
+    onBackground = Color(0xFF161A16),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF161A16),
+    surfaceVariant = Color(0xFFE9EEE8),
+    onSurfaceVariant = Color(0xFF5A625A),
     surfaceTint = Color(0xFF2E7D32),
     inverseSurface = Color(0xFF2D322C),
     inverseOnSurface = Color(0xFFEFF2EB),
-    outline = Color(0xFF72796F),
-    outlineVariant = Color(0xFFC2C9BD),
-    surfaceBright = Color(0xFFFCFEFA),
-    surfaceDim = Color(0xFFD8DBD5),
+    outline = Color(0xFF7A827A),
+    outlineVariant = Color(0xFFDEE3DD),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFDDE1DC),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF6F9F3),
-    surfaceContainer = Color(0xFFF2F6EF),
-    surfaceContainerHigh = Color(0xFFEFF4EC),
-    surfaceContainerHighest = Color(0xFFEFF4EC),
+    surfaceContainerLow = Color(0xFFF8FAF7),
+    surfaceContainer = Color(0xFFF4F7F3),
+    surfaceContainerHigh = Color(0xFFF4F7F3),
+    surfaceContainerHighest = Color(0xFFEFF3EE),
 )
 
 private val DarkColors = darkColorScheme(
@@ -61,33 +66,62 @@ private val DarkColors = darkColorScheme(
     onTertiary = Color(0xFF00363B),
     tertiaryContainer = Color(0xFF1F4D52),
     onTertiaryContainer = Color(0xFFBCEBF0),
-    background = Color(0xFF10140F),
-    onBackground = Color(0xFFE1E4DD),
-    surface = Color(0xFF10140F),
-    onSurface = Color(0xFFE1E4DD),
-    surfaceVariant = Color(0xFF424940),
-    onSurfaceVariant = Color(0xFFC2C9BD),
+    background = Color(0xFF0E110E),
+    onBackground = Color(0xFFE9ECE8),
+    surface = Color(0xFF0E110E),
+    onSurface = Color(0xFFE9ECE8),
+    surfaceVariant = Color(0xFF2B302B),
+    onSurfaceVariant = Color(0xFFA3ABA2),
     surfaceTint = Color(0xFFA5D6A7),
     inverseSurface = Color(0xFFE1E4DD),
     inverseOnSurface = Color(0xFF2D322C),
-    outline = Color(0xFF8C9388),
-    outlineVariant = Color(0xFF424940),
-    surfaceBright = Color(0xFF363A34),
-    surfaceDim = Color(0xFF10140F),
-    surfaceContainerLowest = Color(0xFF0B0F0A),
-    surfaceContainerLow = Color(0xFF191D18),
-    surfaceContainer = Color(0xFF1D211C),
-    surfaceContainerHigh = Color(0xFF272B26),
-    surfaceContainerHighest = Color(0xFF323630),
+    outline = Color(0xFF838B82),
+    outlineVariant = Color(0xFF2B302B),
+    surfaceBright = Color(0xFF343834),
+    surfaceDim = Color(0xFF0E110E),
+    surfaceContainerLowest = Color(0xFF090B09),
+    surfaceContainerLow = Color(0xFF141814),
+    surfaceContainer = Color(0xFF1A1E1A),
+    surfaceContainerHigh = Color(0xFF212621),
+    surfaceContainerHighest = Color(0xFF292E29),
 )
 
-@Composable
-fun ParselyTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors, content = content)
+private val ParselyShapes = Shapes(
+    extraSmall = RoundedCornerShape(16.dp), // menus and text fields
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
+)
+
+/** The phone's own font, without the wide letter spacing, and with figures that line up in columns. */
+private val ParselyType = Typography().run {
+    fun TextStyle.plain(weight: FontWeight? = null) =
+        copy(letterSpacing = 0.sp, fontWeight = weight ?: fontWeight, fontFeatureSettings = "tnum")
+    copy(
+        displaySmall = displaySmall.plain(FontWeight.SemiBold).copy(fontSize = 40.sp, letterSpacing = (-1).sp),
+        headlineSmall = headlineSmall.plain(FontWeight.SemiBold),
+        titleLarge = titleLarge.plain(FontWeight.SemiBold),
+        titleMedium = titleMedium.plain(),
+        titleSmall = titleSmall.plain(),
+        bodyLarge = bodyLarge.plain(),
+        bodyMedium = bodyMedium.plain(),
+        bodySmall = bodySmall.plain().copy(fontSize = 13.sp, lineHeight = 18.sp),
+        labelLarge = labelLarge.plain(),
+        labelMedium = labelMedium.plain(),
+        labelSmall = labelSmall.plain(),
+    )
 }
 
 @Composable
-fun debitColor() = if (isSystemInDarkTheme()) DebitColorDark else DebitColor
+fun ParselyTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) DarkColors else LightColors,
+        shapes = ParselyShapes,
+        typography = ParselyType,
+        content = content,
+    )
+}
 
+/** Money received. Money spent is in the text colour, so that the exceptions stand out. */
 @Composable
 fun creditColor() = if (isSystemInDarkTheme()) CreditColorDark else CreditColor

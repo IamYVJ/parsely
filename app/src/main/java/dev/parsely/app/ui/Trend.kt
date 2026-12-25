@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,21 +35,27 @@ private val shortMonth = DateTimeFormatter.ofPattern("MMM")
 fun TrendCard(trend: Trend) {
     var selected by remember(trend) { mutableIntStateOf(trend.points.lastIndex) }
     val max = trend.points.maxOf { it.amount }.takeIf { it > 0 } ?: 1.0
-    val bar = debitColor()
+    val bar = MaterialTheme.colorScheme.primary
+    val rest = MaterialTheme.colorScheme.primaryContainer
     val description = "Spent by month: " +
         trend.points.joinToString { "${monthLabel(it.month)} ${money(it.amount, trend.currency)}" }
     val picked = trend.points[selected]
 
-    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    GroupTitle("Spent by month", Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp))
+    Panel(Modifier.padding(horizontal = 16.dp)) {
         Column(Modifier.padding(16.dp)) {
-            Text("Spent by month", style = MaterialTheme.typography.labelMedium)
-            Text(
-                "${monthLabel(picked.month)}: ${money(picked.amount, trend.currency)}",
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    monthLabel(picked.month),
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(money(picked.amount, trend.currency), style = MaterialTheme.typography.titleMedium)
+            }
             Spacer(Modifier.height(12.dp))
             Row(
-                Modifier.fillMaxWidth().height(112.dp).semantics { contentDescription = description },
+                Modifier.fillMaxWidth().height(96.dp).semantics { contentDescription = description },
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.Bottom,
             ) {
@@ -66,16 +70,15 @@ fun TrendCard(trend: Trend) {
                                 Modifier.fillMaxWidth(0.5f)
                                     .fillMaxHeight((p.amount / max).toFloat().coerceAtLeast(0.02f))
                                     .background(
-                                        bar.copy(alpha = if (i == selected) 1f else 0.5f),
-                                        RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp),
+                                        if (i == selected) bar else rest,
+                                        RoundedCornerShape(8.dp),
                                     ),
                             )
                         }
                     }
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 trend.points.forEachIndexed { i, p ->
                     Text(
                         p.month.format(shortMonth),

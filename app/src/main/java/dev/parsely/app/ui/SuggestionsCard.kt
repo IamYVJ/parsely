@@ -1,19 +1,14 @@
 package dev.parsely.app.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,13 +20,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.parsely.app.model.SuggestionGroup
@@ -65,30 +60,16 @@ fun SuggestionsCard(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val shown = if (limit == null || expanded) groups else groups.take(limit)
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-    ) {
+    Panel(modifier) {
         Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    "Suggested categories",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
+            Text("Suggested categories", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Found from the bank names of your senders. Add one, or $otherwise to choose yourself.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.padding(end = 8.dp, top = 4.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(end = 8.dp, top = 4.dp, bottom = 4.dp),
             )
-            shown.forEachIndexed { i, g ->
-                if (i > 0) HorizontalDivider(Modifier.padding(end = 8.dp))
-                SuggestionRow(state, g, actions)
-            }
+            shown.forEach { g -> SuggestionRow(state, g, actions) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val hidden = groups.size - shown.size
                 if (hidden > 0) TextButton(onClick = { expanded = true }) { Text("Show $hidden more") }
@@ -108,14 +89,13 @@ private fun SuggestionRow(state: UiState, g: SuggestionGroup, actions: Suggestio
             Text(
                 name + if (g.newName != null) " (new)" else "",
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 "${g.txnCount} transaction${if (g.txnCount == 1) "" else "s"} · ${sendersLine(g.senderKeys)}",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -130,7 +110,7 @@ private fun SuggestionRow(state: UiState, g: SuggestionGroup, actions: Suggestio
             },
         ) { Text("Add") }
         IconButton(onClick = { actions.dismiss(listOf(g)) }) {
-            Icon(Icons.Default.Close, contentDescription = "Not $name", tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Icon(Icons.Default.Close, contentDescription = "Not $name", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

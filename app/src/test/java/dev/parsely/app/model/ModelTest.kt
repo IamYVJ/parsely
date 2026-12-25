@@ -48,13 +48,16 @@ class ModelTest {
         assertEquals(listOf(a, b, c), state.entriesFor(setOf("cards", "savings")))
     }
 
-    @Test fun sourcesUseCardNames() {
-        val state = UiState(
-            tags = mapOf("HSBCIN" to "cards", "HDFCBK" to "savings", "HDFCBK|XX2" to "cards"),
-            cardNames = mapOf("HDFCBK|XX2" to "Regalia"),
-            senders = listOf(sender("HDFCBK"), sender("HSBCIN")),
-        )
-        assertEquals(listOf("HDFCBK Regalia", "HSBCIN"), state.sourcesFor(setOf("cards")))
+    @Test fun homeAddsUpEveryCategoryUntilSomeArePicked() {
+        val all = UiState(categories = listOf(Category("a", "A"), Category("b", "B"), Category("c", "C")))
+        assertEquals(setOf("a", "b", "c"), all.combinedIds)
+        // Taking one out of all leaves the others.
+        assertEquals(setOf("b", "c"), all.combinedToggling("a"))
+        val two = all.copy(combined = setOf("b", "c", "deleted"))
+        assertEquals(setOf("b", "c"), two.combinedIds)
+        assertEquals(setOf("c"), two.combinedToggling("b"))
+        // Back to all is saved as none picked, so a category added later counts too.
+        assertEquals(emptySet<String>(), two.combinedToggling("a"))
     }
 
     private fun sender(key: String) = SenderInfo(key, listOf(key), 1, 1, Sms(0, key, "", 0), emptyList(), emptyList())

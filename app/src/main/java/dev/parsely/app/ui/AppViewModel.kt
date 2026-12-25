@@ -354,8 +354,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Adds [categoryId] to, or takes it out of, the combined view on Home. */
     fun toggleCombined(categoryId: String) {
-        val now = store.combined()
-        store.setCombined(if (categoryId in now) now - categoryId else now + categoryId)
+        store.setCombined(_state.value.combinedToggling(categoryId))
         refreshTags()
     }
 
