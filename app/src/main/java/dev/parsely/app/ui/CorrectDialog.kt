@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -41,8 +40,8 @@ internal fun CorrectDialog(entry: Entry, onDismiss: () -> Unit, onCorrect: (Corr
         text = {
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = type == TxnType.DEBIT, onClick = { type = TxnType.DEBIT }, label = { Text("Spent") })
-                    FilterChip(selected = type == TxnType.CREDIT, onClick = { type = TxnType.CREDIT }, label = { Text("Received") })
+                    Pill("Spent", selected = type == TxnType.DEBIT, onClick = { type = TxnType.DEBIT })
+                    Pill("Received", selected = type == TxnType.CREDIT, onClick = { type = TxnType.CREDIT })
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(

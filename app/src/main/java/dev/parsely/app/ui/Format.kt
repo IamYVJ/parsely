@@ -26,7 +26,8 @@ fun moneyMap(map: Map<String, Double>): String =
 
 private val zone: ZoneId get() = ZoneId.systemDefault()
 private val timeFmt = DateTimeFormatter.ofPattern("h:mm a")
-private val dayFmt = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
+private val dayFmt = DateTimeFormatter.ofPattern("EEE, d MMM")
+private val dayYearFmt = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 private val shortFmt = DateTimeFormatter.ofPattern("d MMM, h:mm a")
 private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy")
 private val dayMonthFmt = DateTimeFormatter.ofPattern("d MMM")
@@ -45,6 +46,6 @@ fun dayLabel(d: LocalDate): String {
     return when (d) {
         today -> "Today"
         today.minusDays(1) -> "Yesterday"
-        else -> d.format(dayFmt)
+        else -> d.format(if (d.year == today.year) dayFmt else dayYearFmt)
     }
 }

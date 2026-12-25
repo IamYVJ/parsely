@@ -42,12 +42,12 @@ class PeriodBarTest {
         rule.onNodeWithContentDescription("Next period").assertIsNotEnabled() // the future has nothing
         rule.onNodeWithContentDescription("Previous period").performClick()
         rule.onNodeWithText("November 2026").assertExists()
-        rule.onNodeWithText("Period").performClick()
+        rule.onNodeWithContentDescription("Change period").performClick()
         rule.onNodeWithText("Year").performClick()
         assertEquals(Period.InYear(2026), shown)
         rule.onNodeWithContentDescription("Previous period").performClick()
         rule.onNodeWithText("2025").assertExists()
-        rule.onNodeWithText("Period").performClick()
+        rule.onNodeWithContentDescription("Change period").performClick()
         rule.onNodeWithText("All time").performClick()
         rule.onNodeWithText("All time").assertExists()
         rule.onNodeWithContentDescription("Previous period").assertIsNotEnabled()
@@ -56,7 +56,7 @@ class PeriodBarTest {
     @Test fun switchesToTheFinancialYear() {
         shown = Period.Month(YearMonth.of(2026, 2))
         show()
-        rule.onNodeWithText("Period").performClick()
+        rule.onNodeWithContentDescription("Change period").performClick()
         rule.onNodeWithText("Financial year").performClick()
         rule.onNodeWithText("FY 2025–26").assertExists()
         rule.onNodeWithContentDescription("Next period").performClick()
@@ -67,7 +67,7 @@ class PeriodBarTest {
 
     @Test fun customRangeOpensThePicker() {
         show()
-        rule.onNodeWithText("Period").performClick()
+        rule.onNodeWithContentDescription("Change period").performClick()
         rule.onNodeWithText("Custom range…").performClick()
         rule.onNodeWithText("Pick the first and last day").assertExists()
         rule.onNodeWithText("Cancel").performClick()

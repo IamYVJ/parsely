@@ -2,7 +2,6 @@ package dev.parsely.app.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,29 +14,30 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,13 +46,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.parsely.app.data.Category
 import dev.parsely.app.model.*
-import dev.parsely.app.parse.TxnType
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -88,42 +88,33 @@ fun HomeScreen(
                     if (state.categories.isNotEmpty()) {
                         IconButton(onClick = onSearch) { Icon(Icons.Default.Search, contentDescription = "Search") }
                     }
-                    IconButton(onClick = onRefresh) { Icon(Icons.Default.Refresh, contentDescription = "Refresh") }
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; onSettings() })
                             DropdownMenuItem(text = { Text("FAQs") }, onClick = { menu = false; onFaqs() })
                             DropdownMenuItem(text = { Text("Support") }, onClick = { menu = false; onSupport() })
+                            DropdownMenuItem(text = { Text("Refresh") }, onClick = { menu = false; onRefresh() })
                         }
                     }
                 },
             )
         },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onTagSenders,
-                icon = { Icon(Icons.Default.Sell, contentDescription = null) },
-                text = { Text("Tag senders") },
-            )
-        },
     ) { padding ->
         when {
             state.loading -> LoadingBar(progress, Modifier.padding(padding))
-            state.categories.isEmpty() -> EmptyHome(state, suggestions, suggestionActions, Modifier.padding(padding))
+            state.categories.isEmpty() -> EmptyHome(state, suggestions, suggestionActions, onTagSenders, Modifier.padding(padding))
             else -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
                     top = padding.calculateTopPadding() + 8.dp,
-                    bottom = padding.calculateBottomPadding() + 96.dp,
+                    bottom = padding.calculateBottomPadding() + 24.dp,
                 ),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                if (suggestions.isNotEmpty()) {
-                    item(key = "suggestions") { SuggestionsCard(state, suggestions, suggestionActions, limit = HOME_SUGGESTIONS) }
-                }
+                item(key = "month") { MonthTotal(state, month, onToggleCombined, onOpenCombined) }
                 val withNew = state.sendersWithNewCards
                 if (withNew.isNotEmpty()) {
                     item(key = "new-cards") { NewCardsBanner(withNew.map { it.key }, onClick = onTagSenders) }
@@ -131,18 +122,19 @@ fun HomeScreen(
                 if (bills.isNotEmpty()) {
                     item(key = "bills") { BillsCard(state, bills, today, onOpenCategory) }
                 }
-                item {
-                    Text(
-                        "This month · ${monthLabel(month)}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                item(key = "categories") {
+                    Column {
+                        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            GroupTitle("Categories", Modifier.weight(1f))
+                            TextButton(onClick = onTagSenders) { Text("Tag senders") }
+                        }
+                        Panel {
+                            state.categories.forEach { c -> CategoryRow(state, c, month, onClick = { onOpenCategory(c.id) }) }
+                        }
+                    }
                 }
-                if (state.categories.size > 1) {
-                    item(key = "combined") { CombinedCard(state, month, onToggleCombined, onOpenCombined) }
-                }
-                items(state.categories, key = { it.id }) { c ->
-                    CategoryCard(state, c, month, onClick = { onOpenCategory(c.id) })
+                if (suggestions.isNotEmpty()) {
+                    item(key = "suggestions") { SuggestionsCard(state, suggestions, suggestionActions, limit = HOME_SUGGESTIONS) }
                 }
             }
         }
@@ -169,41 +161,39 @@ private fun LoadingBar(progress: () -> Float, modifier: Modifier) {
 }
 
 /**
- * Totals for several categories added together, e.g. every credit card. Money moved between
- * them, such as a card bill paid from savings, is left out.
+ * What was spent this month in the categories picked, or all of them, added together. Money moved
+ * between them, such as a card bill paid from savings, is left out.
  */
 @Composable
-private fun CombinedCard(state: UiState, month: YearMonth, onToggle: (String) -> Unit, onOpen: () -> Unit) {
-    val ids = state.combined.intersect(state.categories.map { it.id }.toSet())
+private fun MonthTotal(state: UiState, month: YearMonth, onToggle: (String) -> Unit, onOpen: () -> Unit) {
+    val ids = state.combinedIds
     val totals = remember(state.entries, state.tags, ids, month) {
         state.entriesFor(ids).filter { yearMonth(it.sms.date) == month }.totals()
     }
-    Card(modifier = Modifier.fillMaxWidth().clickable(enabled = ids.isNotEmpty(), onClick = onOpen)) {
-        Column(Modifier.padding(16.dp)) {
-            Text("Combined", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                if (ids.isEmpty()) "Pick categories to see them added together."
-                else "${ids.size} categor${if (ids.size == 1) "y" else "ies"} · ${totals.count} transaction${if (totals.count == 1) "" else "s"} this month",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.categories.forEach { c ->
-                    FilterChip(selected = c.id in ids, onClick = { onToggle(c.id) }, label = { Text(c.name) })
+    var picking by remember { mutableStateOf(false) }
+    Column {
+        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable(onClick = onOpen).padding(horizontal = 4.dp, vertical = 8.dp)) {
+            SpentReceived(totals, "Spent in ${monthLabel(month)}")
+        }
+        if (state.categories.size > 1) {
+            Box {
+                Pill(
+                    if (ids.size == state.categories.size) "All categories" else "${ids.size} of ${state.categories.size} categories",
+                    selected = false,
+                    onClick = { picking = true },
+                    trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                )
+                DropdownMenu(expanded = picking, onDismissRequest = { picking = false }) {
+                    state.categories.forEach { c ->
+                        DropdownMenuItem(
+                            text = { Text(c.name) },
+                            leadingIcon = { Checkbox(checked = c.id in ids, onCheckedChange = null) },
+                            // The last one stays picked: a total of nothing says nothing.
+                            enabled = ids != setOf(c.id),
+                            onClick = { onToggle(c.id) },
+                        )
+                    }
                 }
-            }
-            if (ids.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                SpentReceived(totals, MaterialTheme.typography.titleMedium)
-                if (totals.moved.isNotEmpty()) {
-                    Text(
-                        "Leaves out ${moneyMap(totals.moved)} moved between them",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                RefundedNote(totals)
             }
         }
     }
@@ -213,7 +203,9 @@ private fun CombinedCard(state: UiState, month: YearMonth, onToggle: (String) ->
 @Composable
 private fun NewCardsBanner(senderKeys: List<String>, onClick: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -235,9 +227,15 @@ private fun NewCardsBanner(senderKeys: List<String>, onClick: () -> Unit) {
 private const val HOME_SUGGESTIONS = 3
 
 @Composable
-private fun EmptyHome(state: UiState, suggestions: List<SuggestionGroup>, actions: SuggestionActions, modifier: Modifier) {
+private fun EmptyHome(
+    state: UiState,
+    suggestions: List<SuggestionGroup>,
+    actions: SuggestionActions,
+    onTagSenders: () -> Unit,
+    modifier: Modifier,
+) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 96.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 32.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -255,50 +253,44 @@ private fun EmptyHome(state: UiState, suggestions: List<SuggestionGroup>, action
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         if (suggestions.isNotEmpty()) SuggestionsCard(state, suggestions, actions, limit = HOME_SUGGESTIONS)
+        if (suggestions.isEmpty()) Button(onClick = onTagSenders) { Text("Tag senders") }
+        else TextButton(onClick = onTagSenders) { Text("Tag senders") }
     }
 }
 
 @Composable
-private fun CategoryCard(state: UiState, category: Category, month: YearMonth, onClick: () -> Unit) {
+private fun CategoryRow(state: UiState, category: Category, month: YearMonth, onClick: () -> Unit) {
     val entries = remember(state.entries, state.tags, category.id) { state.entriesFor(category.id) }
     val totals = remember(entries, month) { entries.filter { yearMonth(it.sms.date) == month }.totals() }
-    val senders = remember(state.senders, state.tags, category.id) { state.sendersFor(category.id).size }
-    val last = entries.firstOrNull { it.txn != null }
+    val untagged = remember(state.senders, state.tags, category.id) { state.sendersFor(category.id).isEmpty() }
 
-    Card(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Column(Modifier.padding(16.dp)) {
-            Text(category.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                "$senders sender${if (senders == 1) "" else "s"} · ${totals.count} transaction${if (totals.count == 1) "" else "s"} this month",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            SpentReceived(totals, MaterialTheme.typography.titleMedium)
-            totals.budgetUse(state.budgets[category.id])?.let {
-                Spacer(Modifier.height(12.dp))
-                BudgetBar(it)
-            }
-            if (last?.txn != null) {
-                Spacer(Modifier.height(12.dp))
-                val t = last.txn
-                val sign = if (t.type == TxnType.DEBIT) "−" else "+"
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(category.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "Last: $sign${money(t.amount, t.currency)}" +
-                        (t.counterparty?.let { " · $it" } ?: "") +
-                        " · ${shortDateTime(last.sms.date)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            } else if (senders == 0) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "No senders tagged yet",
+                    if (untagged && entries.isEmpty()) "No senders tagged yet"
+                    else "${totals.count} transaction${if (totals.count == 1) "" else "s"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.widthIn(max = 200.dp), horizontalAlignment = Alignment.End) {
+                Text(moneyMap(totals.spent), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                if (totals.received.isNotEmpty()) {
+                    Text(
+                        "+" + moneyMap(totals.received),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = creditColor(),
+                        textAlign = TextAlign.End,
+                    )
+                }
+            }
+        }
+        totals.budgetUse(state.budgets[category.id])?.let {
+            Spacer(Modifier.height(12.dp))
+            BudgetBar(it)
         }
     }
 }
@@ -307,14 +299,9 @@ private fun CategoryCard(state: UiState, category: Category, month: YearMonth, o
 @Composable
 private fun BillsCard(state: UiState, bills: List<CardBill>, today: LocalDate, onOpenCategory: (String) -> Unit) {
     val withSender = bills.map { it.cardKey.substringBefore('|') }.distinct().size > 1
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            Text(
-                "Card bills",
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
+    Column {
+        GroupTitle("Card bills", Modifier.padding(start = 4.dp, bottom = 8.dp))
+        Panel {
             bills.forEach { b ->
                 val category = state.entries.firstOrNull { it.bill != null && it.cardKey() == b.cardKey }
                     ?.let { state.categoryOf(it) }
@@ -351,7 +338,7 @@ private fun BillRow(label: String, bill: CardBill, today: LocalDate, onClick: ((
     }
     Row(
         Modifier.fillMaxWidth().clickable(enabled = onClick != null) { onClick?.invoke() }
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
