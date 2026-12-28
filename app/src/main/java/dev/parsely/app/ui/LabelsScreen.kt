@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,9 +61,10 @@ fun LabelsScreen(
     var periodKey by rememberSaveable { mutableStateOf(Period.thisMonth().key) }
     val period = Period.parse(periodKey)
     var open by rememberSaveable { mutableStateOf(setOf<String>()) }
-    var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
-    var renaming by remember { mutableStateOf<Label?>(null) }
-    var deleting by remember { mutableStateOf<Label?>(null) }
+    var labelTarget by rememberSaveable(stateSaver = LabelTargetSaver) { mutableStateOf<LabelTarget?>(null) }
+    // The labels being renamed and deleted, by id.
+    var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
 
     val inCategories = remember(state.entries, state.tags) { state.categorised() }
     val inPeriod = remember(inCategories, period) { inCategories.inPeriod(period) }
@@ -101,8 +103,8 @@ fun LabelsScreen(
                     open = key in open || (t.label == null && byLabel.size == 1),
                     onToggle = { open = if (key in open) open - key else open + key },
                     onMerchant = { m -> labelTarget = LabelTarget(m.key, m.name) },
-                    onRename = t.label?.let { l -> { renaming = l } },
-                    onDelete = t.label?.let { l -> { deleting = l } },
+                    onRename = t.label?.let { l -> { renaming = l.id } },
+                    onDelete = t.label?.let { l -> { deleting = l.id } },
                 )
             }
         }
@@ -111,8 +113,8 @@ fun LabelsScreen(
     labelTarget?.let { target ->
         LabelDialogFor(target, state.labels, state.merchantLabels, labelActions, onDismiss = { labelTarget = null })
     }
-    renaming?.let { l ->
-        var name by remember(l) { mutableStateOf(l.name) }
+    renaming?.let { id -> state.labels.firstOrNull { it.id == id } }?.let { l ->
+        var name by key(l.id) { rememberSaveable { mutableStateOf(l.name) } }
         AlertDialog(
             onDismissRequest = { renaming = null },
             title = { Text("Rename label") },
@@ -121,7 +123,7 @@ fun LabelsScreen(
             dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancel") } },
         )
     }
-    deleting?.let { l ->
+    deleting?.let { id -> state.labels.firstOrNull { it.id == id } }?.let { l ->
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete ${l.name}?") },

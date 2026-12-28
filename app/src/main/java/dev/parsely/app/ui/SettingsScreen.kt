@@ -22,7 +22,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -39,8 +39,9 @@ fun SettingsScreen(
     backup: BackupActions = BackupActions(),
     onKeepHistory: (Boolean) -> Unit = {},
 ) {
-    var forgetting by remember { mutableStateOf(false) }
-    if (forgetting) {
+    var forgetting by rememberSaveable { mutableStateOf(false) }
+    // Reopened after the app was closed in the background, the count isn't known until the messages are read.
+    if (forgetting && state.deletedCount > 0) {
         ForgetDialog(state.deletedCount, onDismiss = { forgetting = false }, onForget = { forgetting = false; onKeepHistory(false) })
     }
     MenuPage("Settings", onBack) {

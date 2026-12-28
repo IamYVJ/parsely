@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,7 +53,7 @@ internal fun BudgetBar(use: BudgetUse) {
 /** Sets a category's monthly budget; [current] is the one set, if any. Saving null removes it. */
 @Composable
 internal fun BudgetDialog(categoryName: String, current: Double?, onDismiss: () -> Unit, onSave: (Double?) -> Unit) {
-    var field by remember {
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         val start = current?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: ""
         // Cursor at the end, to edit the amount set.
         mutableStateOf(TextFieldValue(start, TextRange(start.length)))

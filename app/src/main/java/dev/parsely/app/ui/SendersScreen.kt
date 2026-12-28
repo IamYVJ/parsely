@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,7 +60,8 @@ fun SendersScreen(
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SenderFilter.Banks) }
-    var editing by remember { mutableStateOf<SenderInfo?>(null) }
+    // The sender being tagged, by its key.
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
     val shown = remember(state.senders, state.tags, query, filter) {
         val q = query.trim()
@@ -120,26 +122,28 @@ fun SendersScreen(
                         }
                     }
                     items(shown, key = { it.key }) { s ->
-                        SenderRow(s, tagLabel(state, s.key), hasNewCard = state.newCards(s).isNotEmpty(), onClick = { editing = s })
+                        SenderRow(s, tagLabel(state, s.key), hasNewCard = state.newCards(s).isNotEmpty(), onClick = { editing = s.key })
                     }
                 }
             }
         }
     }
 
-    editing?.let { sender ->
-        TagDialog(
-            sender = sender,
-            categories = state.categories,
-            saved = state.editFor(sender.key),
-            newCards = state.newCards(sender),
-            onDismiss = { editing = null },
-            onAddCategory = onAddCategory,
-            onSave = { edit, listed ->
-                onSaveSender(sender.key, edit, listed)
-                editing = null
-            },
-        )
+    editing?.let { k -> state.senders.firstOrNull { it.key == k } }?.let { sender ->
+        key(sender.key) {
+            TagDialog(
+                sender = sender,
+                categories = state.categories,
+                saved = state.editFor(sender.key),
+                newCards = state.newCards(sender),
+                onDismiss = { editing = null },
+                onAddCategory = onAddCategory,
+                onSave = { edit, listed ->
+                    onSaveSender(sender.key, edit, listed)
+                    editing = null
+                },
+            )
+        }
     }
 }
 
