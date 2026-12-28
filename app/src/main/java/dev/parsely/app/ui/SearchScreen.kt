@@ -20,6 +20,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,8 +39,9 @@ import dev.parsely.app.model.*
 fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions, onCorrect: (Entry, Correction?) -> Unit = { _, _ -> }) {
     var query by rememberSaveable { mutableStateOf("") }
     var expanded by remember { mutableStateOf(setOf<Long>()) }
-    var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
-    var correcting by remember { mutableStateOf<Entry?>(null) }
+    var labelTarget by rememberSaveable(stateSaver = LabelTargetSaver) { mutableStateOf<LabelTarget?>(null) }
+    // The message being corrected, by its id.
+    var correcting by rememberSaveable { mutableStateOf<Long?>(null) }
     val results = remember(state.entries, state.tags, state.cardNames, state.categories, query) { state.search(query) }
     val totals = remember(results) { results.totals() }
     val byMonth = remember(results) { results.groupBy { yearMonth(it.sms.date) } }
@@ -110,15 +112,18 @@ fun SearchScreen(state: UiState, onBack: () -> Unit, labelActions: LabelActions,
                             withDate = true,
                             label = state.labelOf(e)?.name,
                             onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.spendName ?: k) } },
-                            onCorrect = { correcting = e },
+                            onCorrect = { correcting = e.sms.id },
                         )
                     }
                 }
             }
         }
     }
-    correcting?.let { e ->
-        CorrectDialog(e, onDismiss = { correcting = null }, onCorrect = { onCorrect(e, it); correcting = null })
+    correcting?.let { id -> results.firstOrNull { it.sms.id == id } }?.let { e ->
+        // Keyed, so what was typed for one message can never come back for another.
+        key(e.sms.id) {
+            CorrectDialog(e, onDismiss = { correcting = null }, onCorrect = { onCorrect(e, it); correcting = null })
+        }
     }
     labelTarget?.let { target ->
         LabelDialogFor(target, state.labels, state.merchantLabels, labelActions, onDismiss = { labelTarget = null })

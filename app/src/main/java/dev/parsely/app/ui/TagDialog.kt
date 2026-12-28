@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,20 +74,20 @@ internal fun TagDialog(
     onAddCategory: (name: String) -> Category?,
     onSave: (edit: SenderEdit, listed: Collection<String>) -> Unit,
 ) {
-    var edit by remember { mutableStateOf(saved) }
-    var split by remember { mutableStateOf(saved.perAccount.isNotEmpty() || highlight != null) }
-    var newName by remember { mutableStateOf("") }
+    var edit by rememberSaveable(stateSaver = SenderEditSaver) { mutableStateOf(saved) }
+    var split by rememberSaveable { mutableStateOf(saved.perAccount.isNotEmpty() || highlight != null) }
+    var newName by rememberSaveable { mutableStateOf("") }
     // Categories made in this dialog. They are only created on Save, and only if still picked,
     // so cancelling leaves no empty categories behind.
-    var pending by remember { mutableStateOf(listOf<Category>()) }
+    var pending by rememberSaveable(stateSaver = CategoriesSaver) { mutableStateOf(listOf<Category>()) }
     val choices = categories + pending
     fun nameOf(id: String?): String? = id?.let { i -> choices.firstOrNull { it.id == i }?.name }
 
     // In split mode, the card a new category is being made for; "" for "Everything else".
-    var creatingFor by remember { mutableStateOf<String?>(null) }
-    var renaming by remember { mutableStateOf<String?>(null) }
-    var merging by remember { mutableStateOf<String?>(null) }
-    var showAll by remember { mutableStateOf(false) }
+    var creatingFor by rememberSaveable { mutableStateOf<String?>(null) }
+    var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var merging by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAll by rememberSaveable { mutableStateOf(false) }
 
     // Cards as the edit has them: merged ones folded in, plus tagged cards no longer seen.
     val cards: List<AccountInfo> = Cards.group(sender.rawAccounts) { edit.resolve(it) }.let { seen ->
@@ -260,7 +261,7 @@ internal fun TagDialog(
     }
     merging?.let { from ->
         val targets = cards.filter { it.account != from }
-        var into by remember { mutableStateOf<String?>(null) }
+        var into by rememberSaveable { mutableStateOf<String?>(null) }
         AlertDialog(
             onDismissRequest = { merging = null },
             title = { Text("${edit.names[from] ?: from} is the same card as…") },
@@ -392,7 +393,7 @@ private fun TextDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var text by remember { mutableStateOf(initial) }
+    var text by rememberSaveable { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },

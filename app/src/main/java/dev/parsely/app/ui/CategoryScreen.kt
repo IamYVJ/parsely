@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -84,14 +85,15 @@ fun CategoryScreen(
     var selectedCard by rememberSaveable { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    var renaming by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    var budgeting by remember { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
+    var budgeting by rememberSaveable { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(setOf<Long>()) }
     // The card whose tag dialog is open from a transaction: sender key and account.
-    var cardDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
-    var labelTarget by remember { mutableStateOf<LabelTarget?>(null) }
-    var correcting by remember { mutableStateOf<Entry?>(null) }
+    var cardDialog by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
+    var labelTarget by rememberSaveable(stateSaver = LabelTargetSaver) { mutableStateOf<LabelTarget?>(null) }
+    // The message being corrected, by its id.
+    var correcting by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val all = remember(state.entries, state.tags, categoryIds) { state.entriesFor(categoryIds) }
     // With more than one sender, a card is labelled with its sender too.
@@ -252,7 +254,7 @@ fun CategoryScreen(
                         onCard = if (!cardAction || acct == null) null else { { cardDialog = e.senderKey to acct } },
                         label = state.labelOf(e)?.name,
                         onLabel = e.merchantKey()?.let { k -> { labelTarget = LabelTarget(k, e.spendName ?: k) } },
-                        onCorrect = { if (e.txn != null) correcting = e else onCorrect(e, null) },
+                        onCorrect = { if (e.txn != null) correcting = e.sms.id else onCorrect(e, null) },
                     )
                 }
             }
@@ -262,19 +264,21 @@ fun CategoryScreen(
     cardDialog?.let { (senderKey, account) ->
         val sender = state.senders.firstOrNull { it.key == senderKey }
         if (sender != null) {
-            TagDialog(
-                sender = sender,
-                categories = state.categories,
-                saved = state.editFor(senderKey),
-                newCards = state.newCards(sender),
-                highlight = account,
-                onDismiss = { cardDialog = null },
-                onAddCategory = onAddCategory,
-                onSave = { edit, listed ->
-                    onSaveSender(senderKey, edit, listed)
-                    cardDialog = null
-                },
-            )
+            key(senderKey, account) {
+                TagDialog(
+                    sender = sender,
+                    categories = state.categories,
+                    saved = state.editFor(senderKey),
+                    newCards = state.newCards(sender),
+                    highlight = account,
+                    onDismiss = { cardDialog = null },
+                    onAddCategory = onAddCategory,
+                    onSave = { edit, listed ->
+                        onSaveSender(senderKey, edit, listed)
+                        cardDialog = null
+                    },
+                )
+            }
         }
     }
 
@@ -282,12 +286,15 @@ fun CategoryScreen(
         LabelDialogFor(target, state.labels, state.merchantLabels, labelActions, onDismiss = { labelTarget = null })
     }
 
-    correcting?.let { e ->
-        CorrectDialog(e, onDismiss = { correcting = null }, onCorrect = { onCorrect(e, it); correcting = null })
+    correcting?.let { id -> all.firstOrNull { it.sms.id == id } }?.let { e ->
+        // Keyed, so what was typed for one message can never come back for another.
+        key(e.sms.id) {
+            CorrectDialog(e, onDismiss = { correcting = null }, onCorrect = { onCorrect(e, it); correcting = null })
+        }
     }
 
     if (renaming) {
-        var name by remember { mutableStateOf(category?.name ?: "") }
+        var name by rememberSaveable { mutableStateOf(category?.name ?: "") }
         AlertDialog(
             onDismissRequest = { renaming = false },
             title = { Text("Rename category") },

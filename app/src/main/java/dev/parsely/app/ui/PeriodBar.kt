@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 internal fun PeriodBar(period: Period, onChange: (Period) -> Unit, today: LocalDate = LocalDate.now()) {
     var menu by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
     // When switching kind, start from the period's last day, but not after today.
     val anchor = period.last?.let { minOf(it, today) } ?: today
     Row(

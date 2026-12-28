@@ -19,8 +19,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +42,7 @@ internal fun LabelDialog(
     onPick: (labelId: String?) -> Unit,
     onNew: (name: String) -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Label $merchant") },
@@ -104,12 +105,14 @@ internal fun LabelDialogFor(
     actions: LabelActions,
     onDismiss: () -> Unit,
 ) {
-    LabelDialog(
-        merchant = target.name,
-        labels = labels,
-        current = labelFor(merchantLabels, target.key),
-        onDismiss = onDismiss,
-        onPick = { actions.set(target.key, it); onDismiss() },
-        onNew = { actions.add(target.key, it); onDismiss() },
-    )
+    key(target.key) {
+        LabelDialog(
+            merchant = target.name,
+            labels = labels,
+            current = labelFor(merchantLabels, target.key),
+            onDismiss = onDismiss,
+            onPick = { actions.set(target.key, it); onDismiss() },
+            onNew = { actions.add(target.key, it); onDismiss() },
+        )
+    }
 }
